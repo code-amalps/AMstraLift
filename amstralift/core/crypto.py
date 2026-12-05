@@ -7,9 +7,50 @@ and is never exposed to the untrusted Stage A sandbox worker.
 import hashlib
 import hmac
 import json
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 from amstralift.core.models import SignedAdvisoryBundle, UnsignedAdvisoryBundle
+
+HMAC_SECRET_ENV_VAR = "AMSTRALIFT_HMAC_SECRET"
+
+
+def load_hmac_secret(
+    explicit_secret: str | bytes | None = None,
+    *,
+    allow_ephemeral: bool = True,
+) -> bytes:
+    """Resolve HMAC secret from explicit key/file, AMSTRALIFT_HMAC_SECRET env var, or ephemeral secret."""
+    if explicit_secret is not None:
+        if isinstance(explicit_secret, bytes):
+            if not explicit_secret:
+                raise ValueError("Secret key must not be empty")
+            return explicit_secret
+        candidate = explicit_secret.strip()
+        if not candidate:
+            raise ValueError("Secret key must not be empty")
+        key_path = Path(candidate)
+        try:
+            if key_path.is_file():
+                raw = key_path.read_bytes().strip()
+                if not raw:
+                    raise ValueError(f"Secret key file is empty: {key_path}")
+                return raw
+        except OSError:
+            pass
+        return candidate.encode("utf-8")
+
+    env_val = os.environ.get(HMAC_SECRET_ENV_VAR, "").strip()
+    if env_val:
+        return env_val.encode("utf-8")
+
+    if allow_ephemeral:
+        return os.urandom(32)
+
+    raise ValueError(
+        f"HMAC secret key not provided and {HMAC_SECRET_ENV_VAR} environment variable is not set."
+    )
 
 
 class BundleVerificationError(Exception):

@@ -16,7 +16,7 @@ from amstralift.adapters.dotnet import DotNetAdapter
 from amstralift.adapters.python import PythonAdapter
 from amstralift.adapters.react import ReactAdapter
 from amstralift.core.cancellation import CancellableScope, CancellationToken, check_cancelled
-from amstralift.core.crypto import sign_bundle
+from amstralift.core.crypto import load_hmac_secret, sign_bundle
 from amstralift.core.models import DependencyChange, MonorepoTopology, PullRequestProposal, SignedAdvisoryBundle
 from amstralift.core.workspace import prepare_stage_a_workspace, run_git
 from amstralift.execution.stage_a import run_stage_a
@@ -44,7 +44,7 @@ class UpgradeOrchestrator:
         incremental: bool = False,
     ):
         # The secret HMAC key is held strictly by the orchestrator and Stage B
-        self.secret_key = secret_key or os.urandom(32)
+        self.secret_key = secret_key or load_hmac_secret(allow_ephemeral=True)
         self.incremental = incremental
         self.adapters: dict[str, BaseAdapter] = {
             "angular": AngularAdapter(lts_config=angular_lts_config, incremental=incremental),
