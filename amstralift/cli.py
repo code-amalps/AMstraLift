@@ -2886,6 +2886,74 @@ def provenance_query_cmd(
         console.print(app_table)
 
 
+@provenance_app.command("export")
+def provenance_export_cmd(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Target repository directory."),
+    ] = Path("."),
+    envelope_path: Annotated[
+        Optional[Path],
+        typer.Option("--in", "--envelope", "-i", help="Path to provenance envelope JSON file."),
+    ] = None,
+    fmt: Annotated[
+        str,
+        typer.Option("--format", "-f", help="SBOM format: cyclonedx or spdx."),
+    ] = "cyclonedx",
+    out: Annotated[
+        Optional[Path],
+        typer.Option("--out", "-o", help="Output path for signed SBOM JSON file."),
+    ] = None,
+    signer_algo: Annotated[
+        Optional[str],
+        typer.Option("--signer", "-s", help="Optional signing algorithm override (hmac or ed25519)."),
+    ] = None,
+    key: Annotated[
+        Optional[str],
+        typer.Option("--key", "-k", help="Signing key string or path to PEM/secret key file."),
+    ] = None,
+):
+    """Export a cryptographically signed CycloneDX v1.5 or SPDX v2.3 SBOM from provenance (P24)."""
+    from amstralift.provenance import (
+        ProvenanceEnvelope,
+        ProvenanceGenerator,
+        ProvenanceSigningError,
+        SBOMExporter,
+    )
+
+    target_env = envelope_path or ProvenanceGenerator.default_output_path(repo)
+    if not target_env.is_file():
+        console.print(f"[bold red]✖ Error:[/bold red] Provenance envelope not found: {target_env}")
+        raise typer.Exit(code=1)
+
+    norm_fmt = fmt.strip().lower()
+    if norm_fmt not in ("cyclonedx", "spdx"):
+        console.print(f"[bold red]✖ Error:[/bold red] Unsupported SBOM format '{fmt}'. Valid: cyclonedx, spdx")
+        raise typer.Exit(code=1)
+
+    envelope = ProvenanceEnvelope.from_json(target_env.read_text(encoding="utf-8"))
+    try:
+        sbom_json = SBOMExporter.export_to_json(
+            envelope,
+            fmt=norm_fmt,  # type: ignore[arg-type]
+            algorithm=signer_algo,
+            key=key,
+        )
+    except ProvenanceSigningError as exc:
+        console.print(f"[bold red]✖ SBOM Signing Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if out is not None:
+        out_path = Path(out).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(sbom_json, encoding="utf-8")
+        console.print(
+            f"[bold green]✔ Signed {norm_fmt.upper()} SBOM exported successfully to:[/bold green] {out_path}"
+        )
+    else:
+        typer.echo(sbom_json, nl=False)
+
+
 @app.command()
 def version():
     """Display AMstraLift version and author attribution."""

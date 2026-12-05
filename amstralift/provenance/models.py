@@ -230,6 +230,19 @@ def canonical_statement_bytes(statement: InTotoStatement) -> bytes:
     return canonical_json_bytes(normalize_statement_dict(statement))
 
 
+def build_purl(ecosystem: str, package_name: str, version: str) -> str:
+    """Format a deterministic Package URL (purl) for resolved dependency materials."""
+    eco = ecosystem.lower()
+    if eco in ("angular", "react", "node", "npm"):
+        encoded = package_name.replace("@", "%40")
+        return f"pkg:npm/{encoded}@{version}"
+    if eco == "python":
+        return f"pkg:pypi/{package_name.lower()}@{version}"
+    if eco == "dotnet":
+        return f"pkg:nuget/{package_name}@{version}"
+    return f"pkg:generic/{package_name}@{version}"
+
+
 class SignatureBlock(BaseModel):
     """Signature-agnostic container allowing algorithm swaps without schema changes."""
 

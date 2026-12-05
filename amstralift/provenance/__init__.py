@@ -26,6 +26,7 @@ from amstralift.provenance.models import (
     SlsaProvenancePredicate,
 )
 from amstralift.provenance.query import ProvenanceQueryEngine
+from amstralift.provenance.sbom import SBOMExporter, SBOMFormat
 from amstralift.provenance.signers import (
     ED25519_ALGORITHM_ID,
     HMAC_ALGORITHM_ID,
@@ -76,6 +77,8 @@ __all__ = [
     "ProvenanceVerifier",
     "ResourceDescriptor",
     "RunDetails",
+    "SBOMExporter",
+    "SBOMFormat",
     "SignatureBlock",
     "Signer",
     "SlsaProvenancePredicate",

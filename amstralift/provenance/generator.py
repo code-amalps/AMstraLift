@@ -35,6 +35,7 @@ from amstralift.provenance.models import (
     ResourceDescriptor,
     RunDetails,
     SlsaProvenancePredicate,
+    build_purl,
 )
 from amstralift.provenance.signers import (
     HMAC_ALGORITHM_ID,
@@ -73,19 +74,6 @@ def _detect_ecosystem(repo_path: Path) -> str:
         if (repo_path / filename).is_file():
             return eco
     return "unknown"
-
-
-def _package_purl(ecosystem: str, package_name: str, version: str) -> str:
-    """Format a deterministic Package URL (purl) for resolved dependency materials."""
-    eco = ecosystem.lower()
-    if eco in ("angular", "react", "node", "npm"):
-        encoded = package_name.replace("@", "%40")
-        return f"pkg:npm/{encoded}@{version}"
-    if eco == "python":
-        return f"pkg:pypi/{package_name.lower()}@{version}"
-    if eco == "dotnet":
-        return f"pkg:nuget/{package_name}@{version}"
-    return f"pkg:generic/{package_name}@{version}"
 
 
 def _build_gate_receipts(
@@ -323,7 +311,7 @@ class ProvenanceGenerator:
             resolved_dep_descriptors.append(
                 ResourceDescriptor(
                     name=pkg_name,
-                    uri=_package_purl(effective_eco, pkg_name, pkg_ver),
+                    uri=build_purl(effective_eco, pkg_name, pkg_ver),
                     digest={"version": pkg_ver},
                 )
             )

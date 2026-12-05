@@ -226,3 +226,58 @@ def test_cli_provenance_query_changed_and_unchanged_files(
     assert unchanged_data["rules_applied"] == []
     assert unchanged_data["approvers"] == []
 
+
+def test_cli_provenance_export_cyclonedx_and_spdx(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from amstralift.provenance import SBOMExporter
+
+    repo = tmp_path / "export-repo"
+    _init_git_repo(repo)
+    monkeypatch.setenv("AMSTRALIFT_HMAC_SECRET", "sbom-cli-secret-123")
+
+    gen_res = runner.invoke(
+        app,
+        [
+            "provenance",
+            "generate",
+            "--repo",
+            str(repo),
+            "--signer",
+            "hmac",
+            "--timestamp",
+            "2026-12-05T16:00:00+00:00",
+        ],
+    )
+    assert gen_res.exit_code == 0, gen_res.output
+
+    cdx_out = tmp_path / "bom.cdx.json"
+    cdx_res = runner.invoke(
+        app,
+        [
+            "provenance",
+            "export",
+            "--repo",
+            str(repo),
+            "--format",
+            "cyclonedx",
+            "--out",
+            str(cdx_out),
+        ],
+    )
+    assert cdx_res.exit_code == 0, cdx_res.output
+    cdx_doc = json.loads(cdx_out.read_text(encoding="utf-8"))
+    assert cdx_doc["bomFormat"] == "CycloneDX"
+    assert cdx_doc["specVersion"] == "1.5"
+    assert SBOMExporter.verify_sbom(cdx_doc) is True
+
+    spdx_res = runner.invoke(
+        app,
+        ["provenance", "export", "--repo", str(repo), "--format", "spdx"],
+    )
+    assert spdx_res.exit_code == 0, spdx_res.output
+    spdx_doc = json.loads(spdx_res.stdout)
+    assert spdx_doc["spdxVersion"] == "SPDX-2.3"
+    assert SBOMExporter.verify_sbom(spdx_doc) is True
+
+
