@@ -11,7 +11,7 @@
 [![Platform](https://img.shields.io/badge/CLI_Platform-Windows_%7C_Linux_%7C_macOS-lightgrey.svg)]()
 [![Binary](https://img.shields.io/badge/Standalone_EXE-Windows_x64-blue.svg)](https://github.com/code-amalps/AMstraLift/releases)
 [![Tests](https://github.com/code-amalps/AMstraLift/actions/workflows/tests.yml/badge.svg?branch=Dev)](https://github.com/code-amalps/AMstraLift/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/badge/Release-v0.2.0-informational.svg)](https://github.com/code-amalps/AMstraLift/releases)
+[![Release](https://img.shields.io/badge/Release-v0.3.0-informational.svg)](https://github.com/code-amalps/AMstraLift/releases)
 [![Author](https://img.shields.io/badge/Author-Amal%20P%20S-black.svg)](https://github.com/code-amalps)
 
 ---
@@ -115,18 +115,19 @@ Repository Inspection ──► Dependency DAG (P16) ──► Modernization Pla
 
 ## Generation 3: Enterprise Scale & Fleet Modernization (v0.3.0)
 
-AMstraLift Generation 3 expands modernization from single-project workflows to organization-wide enterprise fleets, coordinated campaigns, risk-based human approvals, and cryptographic provenance graphs:
+AMstraLift Generation 3 (`v0.3.0`) ships **P21–P23**, expanding modernization from single-project workflows to organization-wide enterprise fleets, coordinated campaigns, and risk-based human approvals (with P24 onward coming next post-`v0.3.0`):
 
 ```text
 Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (P22)
                                                          │
 ┌────────────────────────────────────────────────────────┴───────────────────────────┐
 │ Human Approval Workflow (P23)  ──> SAFE / REVIEW / BLOCK with HMAC Decision Sign-off │
-│ Supply-Chain Provenance (P24)  ──> SLSA v1.0 & in-toto Signed Transformation Lineage │
 └────────────────────────────────────────────────────────┬───────────────────────────┘
                                                          ▼
-                                            Attested Enterprise Fleet
+                                            Governed Enterprise Fleet
 ```
+
+### Shipped in v0.3.0 (P21–P23)
 
 1. **Multi-Repository Modernization & Fleet Orchestration (`amstralift fleet scan` / `amstralift fleet graph` / `amstralift fleet plan`) (P21)**:
    - Discovers multi-repository enterprise fleets, extracting cross-repo consumer-provider dependencies across Angular, React, .NET, and Python.
@@ -140,10 +141,13 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
    - Maps modernization plans into three risk-tiered governance categories: `SAFE` (automatic PR merge), `REVIEW` (human approval required), and `BLOCK` (critical boundary halt).
    - Evaluates triggers including API breaking contract changes (Gate 6 route/symbol removal), database migration mutations, multi-major version jumps, and enterprise policy flags.
    - Maintains a persistent review queue in `.amstralift/approvals/` and cryptographically seals human review sign-offs with HMAC-SHA256 decision attestation signatures.
-4. **Supply-Chain Attestation & Provenance Graph (`amstralift provenance`) (P24 — Upcoming)**:
-   - Implements SLSA v1.0 and in-toto compliant provenance envelopes capturing source git commit, tool version, policy hash, dependency state, and 6-gate verification receipts.
-   - Fine-grained transformation lineage mapping every altered file and AST node back to authorizing rules and human approval signatures.
-   - Forensic "Six-Months-Later" audit engine answering *"Why was this code changed?"* with cryptographic proofs and non-repudiation.
+
+### Coming next (post-v0.3.0)
+
+4. **Supply-Chain Attestation & Provenance Graph (P24)**:
+   - SLSA v1.0 and in-toto compliant provenance envelopes capturing source git commit, tool version, policy hash, dependency state, and 6-gate verification receipts.
+   - Fine-grained transformation lineage mapping every altered file back to authorizing rules, verification gates, and P23 human approval signatures.
+   - Forensic "Six-Months-Later" audit query engine and signed CycloneDX/SPDX SBOM export.
 
 
 ---
@@ -432,7 +436,7 @@ uv run pytest
 ```
 
 ```text
-======================= 494 passed in 58.2s =======================
+================= 494 passed, 1 warning in 560.29s (0:09:20) =================
 ```
 
 Key test suites included in the repository:
@@ -490,17 +494,17 @@ AMstraLift is under active development by **Amal P S**. We are seeking developer
   - **P18 (Completed)**: Pre-execution Cross-Transformation Conflict Detection (detects and resolves file, symbol, and config collisions before modifying files via `amstralift conflicts`).
   - **P19 (Completed)**: Resumable / Checkpointed Modernization (persistent phase checkpointing with SHA-256 evidence integrity and instant recovery via `amstralift resume` and `amstralift checkpoints`).
   - **P20 (Completed)**: Policy-as-Code (declarative enterprise rules for major jump limits, AST risk tolerance, CVE blocking, and API symbol protection via `amstralift policy check` and `amstralift policy init`).
-- **Generation 3 (In Progress — v0.3.0)**: Enterprise Scale
-  - **P21 (Completed)**: Multi-Repository Modernization (cross-repo dependency graphs, provider/consumer detection, topological waves, cycle validation via `amstralift fleet`).
-  - **P22 (Completed)**: Modernization Campaign Engine (organization-wide upgrade campaigns, executive dashboard KPIs, CVE/EOL reduction tracking, engineering hours saved, Markdown report generation via `amstralift campaign`).
-  - **P23 (Completed)**: Human Approval Workflow (risk classification into `SAFE`/`REVIEW`/`BLOCK`, trigger analysis for API breaking changes, database migrations, multi-major jumps, persistent review queue, and HMAC-SHA256 reviewer decision attestation via `amstralift approve`).
-  - **P24 (Next Horizon)**: Supply-Chain Attestation & Provenance Graph (in-toto and SLSA v1.0-style provenance, signed software bill of materials, cryptographic transformation lineage).
-  - **P25**: Semantic Risk Engine (Gate 6 quantitative risk scoring from pass/fail $\to$ risk quantification).
-  - **P26**: Runtime Verification (proving behavioral equivalence in sandbox deployment with synthetic traffic).
-  - **P27**: Pattern Mining Engine (unsupervised discovery of repeated legacy patterns across corporate fleets).
-  - **P28**: Self-Learning Transformation Library (evidence corpus pattern extraction into trusted deterministic rules).
-  - **P29**: Universal Semantic Model (ecosystem-independent AST contract representation).
-  - **P30**: Autonomous Modernization Agent (deterministic verification authority directed by modernization reasoning).
+- **Generation 3 (`v0.3.0` — Completed: P21–P23; Coming next: P24 onward)**: Enterprise Scale
+  - **P21 (Completed — v0.3.0)**: Multi-Repository Modernization (cross-repo dependency graphs, provider/consumer detection, topological waves, cycle validation via `amstralift fleet`).
+  - **P22 (Completed — v0.3.0)**: Modernization Campaign Engine (organization-wide upgrade campaigns, executive dashboard KPIs, CVE/EOL reduction tracking, engineering hours saved, Markdown report generation via `amstralift campaign`).
+  - **P23 (Completed — v0.3.0)**: Human Approval Workflow (risk classification into `SAFE`/`REVIEW`/`BLOCK`, trigger analysis for API breaking changes, database migrations, multi-major jumps, persistent review queue, and HMAC-SHA256 reviewer decision attestation via `amstralift approve`).
+  - **P24 (Coming next — post-v0.3.0)**: Supply-Chain Attestation & Provenance Graph (in-toto and SLSA v1.0-style provenance, signed software bill of materials, cryptographic transformation lineage).
+  - **P25 (Coming next)**: Semantic Risk Engine (Gate 6 quantitative risk scoring from pass/fail $\to$ risk quantification).
+  - **P26 (Coming next)**: Runtime Verification (proving behavioral equivalence in sandbox deployment with synthetic traffic).
+  - **P27 (Coming next)**: Pattern Mining Engine (unsupervised discovery of repeated legacy patterns across corporate fleets).
+  - **P28 (Coming next)**: Self-Learning Transformation Library (evidence corpus pattern extraction into trusted deterministic rules).
+  - **P29 (Coming next)**: Universal Semantic Model (ecosystem-independent AST contract representation).
+  - **P30 (Coming next)**: Autonomous Modernization Agent (deterministic verification authority directed by modernization reasoning).
 
 ---
 

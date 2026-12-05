@@ -5,7 +5,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [0.3.0] - 2026-11-20
+## [0.3.0] - 2026-12-05
 
 ### Added
 - **P23 — Human Approval Workflow (`amstralift.approvals`)**:
