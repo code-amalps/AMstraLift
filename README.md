@@ -113,18 +113,20 @@ Repository Inspection ──► Dependency DAG (P16) ──► Modernization Pla
 
 ---
 
-## Generation 3: Enterprise Scale & Fleet Modernization (v0.3.0)
+## Generation 3: Enterprise Scale & Fleet Modernization (v0.3.0 + Unreleased)
 
-AMstraLift Generation 3 (`v0.3.0`) ships **P21–P23**, expanding modernization from single-project workflows to organization-wide enterprise fleets, coordinated campaigns, and risk-based human approvals (with P24 onward coming next post-`v0.3.0`):
+AMstraLift Generation 3 (`v0.3.0`) ships **P21–P23**, with **P24** and **P25** implemented on `Dev` (`Unreleased`, pre-`v0.4.0`) to complete organization-wide enterprise fleets, coordinated campaigns, risk-based human approvals, SLSA/in-toto supply-chain provenance, and quantified Gate 6 semantic risk scoring:
 
 ```text
 Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (P22)
                                                          │
-┌────────────────────────────────────────────────────────┴───────────────────────────┐
+┌────────────────────────────────────────────────────────┴─────────────────────────────┐
+│ Semantic Risk Engine (P25)     ──> Gate 6 LOW / MEDIUM / HIGH / CRITICAL Scoring     │
 │ Human Approval Workflow (P23)  ──> SAFE / REVIEW / BLOCK with HMAC Decision Sign-off │
-└────────────────────────────────────────────────────────┬───────────────────────────┘
+│ Supply-Chain Provenance (P24)  ──> SLSA v1.0 & in-toto Signed Lineage + SBOMs        │
+└────────────────────────────────────────────────────────┬─────────────────────────────┘
                                                          ▼
-                                            Governed Enterprise Fleet
+                                            Attested Enterprise Fleet
 ```
 
 ### Shipped in v0.3.0 (P21–P23)
@@ -142,12 +144,15 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
    - Evaluates triggers including API breaking contract changes (Gate 6 route/symbol removal), database migration mutations, multi-major version jumps, and enterprise policy flags.
    - Maintains a persistent review queue in `.amstralift/approvals/` and cryptographically seals human review sign-offs with HMAC-SHA256 decision attestation signatures.
 
-### Coming next (post-v0.3.0)
+### Implemented on Dev (Unreleased — P24 & P25)
 
-4. **Supply-Chain Attestation & Provenance Graph (P24)**:
-   - SLSA v1.0 and in-toto compliant provenance envelopes capturing source git commit, tool version, policy hash, dependency state, and 6-gate verification receipts.
-   - Fine-grained transformation lineage mapping every altered file back to authorizing rules, verification gates, and P23 human approval signatures.
-   - Forensic "Six-Months-Later" audit query engine and signed CycloneDX/SPDX SBOM export.
+4. **Supply-Chain Attestation & Provenance Graph (`amstralift provenance`) (P24)**:
+   - Algorithm-agnostic in-toto Statement v1 + SLSA v1.0 provenance envelopes supporting both `HMAC-SHA256` (`AMSTRALIFT_HMAC_SECRET`) and asymmetric `Ed25519` (`amstralift[ed25519]` optional `cryptography` extra) with deterministic canonical JSON serialization.
+   - Captures source git commit, tool version, Policy-as-Code SHA-256 hash, resolved dependency state, 6-gate verification receipts, fine-grained per-file transformation lineage (`input_sha256` $\to$ authorizing rule IDs $\to$ `output_sha256`), and P23 approval decision signatures.
+   - Forensic `amstralift provenance query <path>` audit command, `verify` working-tree hash validation, and cryptographically signed CycloneDX v1.5 & SPDX v2.3 SBOM export (`amstralift provenance export`).
+5. **Semantic Risk Engine (`amstralift risk assess`) (P25)**:
+   - Evolves Gate 6 from binary pass/fail into quantified risk classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) across helper/method additions, internal config shifts, API response shape changes, removed API routes, and DB schema migrations.
+   - Automatically feeds quantified risk assessments into P23 approvals (`CRITICAL` $\to$ `BLOCK`, `HIGH`/`MEDIUM` $\to$ `REVIEW`, `LOW` $\to$ `AUTO`).
 
 
 ---
@@ -350,7 +355,17 @@ uv run amstralift approve list --status pending
 uv run amstralift approve show <request-id>
 uv run amstralift approve accept <request-id> --reviewer "Lead Architect <lead@corp.com>" --rationale "Staging verified"
 
-# 16. Launch the Desktop GUI
+# 16. Generate, Verify, Query, and Export Supply-Chain Provenance & Signed SBOMs (P24 — Unreleased)
+uv run amstralift provenance generate --repo ./my-project --signer hmac
+uv run amstralift provenance generate --repo ./my-project --signer ed25519 --key ./ed25519_priv.pem
+uv run amstralift provenance verify --repo ./my-project --key ./ed25519_pub.pem
+uv run amstralift provenance query src/app/user.component.ts --repo ./my-project
+uv run amstralift provenance export --repo ./my-project --format cyclonedx --out sbom.cdx.json
+
+# 17. Assess Semantic Risk Quantification for Gate 6 Changes (P25 — Unreleased)
+uv run amstralift risk assess --repo ./my-project
+
+# 18. Launch the Desktop GUI
 uv run amstralift gui
 ```
 
@@ -411,10 +426,10 @@ We use HMAC-SHA256 signing between Stage A and Stage B:
 - **What it proves:** It cryptographically guarantees that the patch published in Stage B is **byte-for-byte identical** to the patch that executed and passed all 6 gates in the Stage A isolated workspace, and that no third-party process tampered with the patch between stages.
 - **What it does NOT prove:** It does *not* prove that the code is free of bugs. Code correctness is verified empirically by your build and test suites, not by cryptographic hashes.
 
-### HMAC Key Management & Verifiability
-The HMAC signing key is read from the `AMSTRALIFT_HMAC_SECRET` environment variable. If omitted, an ephemeral session secret is generated in memory per execution run.
-- **Symmetric Authentication:** Because HMAC is symmetric, any party possessing the secret key can generate or verify bundles. This protects against accidental corruption or unauthorized local tampering between Stage A and Stage B.
-- **Asymmetric Signing Roadmap:** To enable public third-party attestation without sharing private secrets, asymmetric public/private key signing (Ed25519) and Sigstore integration are scheduled for future releases.
+### Key Management & Verifiability (HMAC-SHA256 & Ed25519)
+The default HMAC signing key is read from the `AMSTRALIFT_HMAC_SECRET` environment variable (falling back to an ephemeral session secret in memory if omitted).
+- **Symmetric Authentication (`HMAC-SHA256`):** Because HMAC is symmetric, any party possessing the secret key can generate or verify bundles. This protects against accidental corruption or unauthorized local tampering between Stage A and Stage B and across provenance envelopes.
+- **Asymmetric Verification (`Ed25519` — Supported in P24; Sigstore Roadmap):** Asymmetric public/private key signing (`Ed25519`) is now supported for SLSA/in-toto provenance envelopes and SBOM exports (`amstralift provenance generate --signer ed25519` via optional `cryptography` extra `amstralift[ed25519]`), enabling third-party public-key verification without sharing private secrets. Keyless OIDC/Sigstore transparency log integration remains on the roadmap.
 
 ### Privacy, Network Calls & Zero Telemetry
 - **Zero Telemetry:** AMstraLift contains no tracking, telemetry, or analytics.
@@ -436,10 +451,15 @@ uv run pytest
 ```
 
 ```text
-================= 494 passed, 1 warning in 560.29s (0:09:20) =================
+======================= 515 passed =======================
 ```
 
 Key test suites included in the repository:
+- `tests/test_semantic_risk.py` — Semantic Risk Engine, Gate 6 risk quantification (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), P23 approval routing (`AUTO`/`REVIEW`/`BLOCK`), and `amstralift risk` CLI (P25)
+- `tests/test_provenance_envelope.py` — Signature-agnostic SLSA v1.0 / in-toto provenance envelopes, HMAC-SHA256 & Ed25519 signers, canonical JSON determinism, tamper detection (P24)
+- `tests/test_provenance_lineage.py` — File transformation lineage (`input_sha256` $\to$ rules $\to$ `output_sha256`), Gate 1–6 proofs, P23 HMAC decision linkage (P24)
+- `tests/test_provenance_cli.py` — `amstralift provenance` `generate`, `verify`, forensic `query`, and SBOM `export` CLI workflows (P24)
+- `tests/test_provenance_sbom.py` — Signed CycloneDX v1.5 and SPDX v2.3 SBOM generation and verification (P24)
 - `tests/test_approvals.py` — Human Approval Workflow, risk classification, trigger evaluation, cryptographic HMAC decision attestation (P23)
 - `tests/test_campaign.py` — Modernization Campaign Engine, executive KPIs, CVE/EOL reduction metrics, Markdown reports (P22)
 - `tests/test_multirepo.py` — Multi-Repository Modernization, cross-repo provider/consumer DAG, topological waves, cycle detection (P21)
@@ -494,12 +514,12 @@ AMstraLift is under active development by **Amal P S**. We are seeking developer
   - **P18 (Completed)**: Pre-execution Cross-Transformation Conflict Detection (detects and resolves file, symbol, and config collisions before modifying files via `amstralift conflicts`).
   - **P19 (Completed)**: Resumable / Checkpointed Modernization (persistent phase checkpointing with SHA-256 evidence integrity and instant recovery via `amstralift resume` and `amstralift checkpoints`).
   - **P20 (Completed)**: Policy-as-Code (declarative enterprise rules for major jump limits, AST risk tolerance, CVE blocking, and API symbol protection via `amstralift policy check` and `amstralift policy init`).
-- **Generation 3 (`v0.3.0` — Completed: P21–P23; Coming next: P24 onward)**: Enterprise Scale
+- **Generation 3 (`v0.3.0` + `Unreleased` on `Dev`)**: Enterprise Scale
   - **P21 (Completed — v0.3.0)**: Multi-Repository Modernization (cross-repo dependency graphs, provider/consumer detection, topological waves, cycle validation via `amstralift fleet`).
   - **P22 (Completed — v0.3.0)**: Modernization Campaign Engine (organization-wide upgrade campaigns, executive dashboard KPIs, CVE/EOL reduction tracking, engineering hours saved, Markdown report generation via `amstralift campaign`).
   - **P23 (Completed — v0.3.0)**: Human Approval Workflow (risk classification into `SAFE`/`REVIEW`/`BLOCK`, trigger analysis for API breaking changes, database migrations, multi-major jumps, persistent review queue, and HMAC-SHA256 reviewer decision attestation via `amstralift approve`).
-  - **P24 (Coming next — post-v0.3.0)**: Supply-Chain Attestation & Provenance Graph (in-toto and SLSA v1.0-style provenance, signed software bill of materials, cryptographic transformation lineage).
-  - **P25 (Coming next)**: Semantic Risk Engine (Gate 6 quantitative risk scoring from pass/fail $\to$ risk quantification).
+  - **P24 (Completed — Unreleased)**: Supply-Chain Attestation & Provenance Graph (algorithm-agnostic in-toto Statement v1 & SLSA v1.0 provenance, HMAC-SHA256 & Ed25519 signers, transformation lineage with P23 decision linkage, forensic query engine, signed CycloneDX/SPDX SBOMs via `amstralift provenance`).
+  - **P25 (Completed — Unreleased)**: Semantic Risk Engine (Gate 6 quantitative risk scoring `LOW`/`MEDIUM`/`HIGH`/`CRITICAL` feeding directly into P23 approvals via `amstralift risk assess`).
   - **P26 (Coming next)**: Runtime Verification (proving behavioral equivalence in sandbox deployment with synthetic traffic).
   - **P27 (Coming next)**: Pattern Mining Engine (unsupervised discovery of repeated legacy patterns across corporate fleets).
   - **P28 (Coming next)**: Self-Learning Transformation Library (evidence corpus pattern extraction into trusted deterministic rules).

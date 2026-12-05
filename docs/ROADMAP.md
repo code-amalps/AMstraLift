@@ -282,8 +282,8 @@ ALLOW / REVIEW / BLOCK
 | **P21** | Multi-Repository Modernization | ✅ **Completed** (v0.3.0) |
 | **P22** | Modernization Campaign Engine | ✅ **Completed** (v0.3.0) |
 | **P23** | Human Approval Workflow | ✅ **Completed** (v0.3.0) |
-| **P24** | Supply-Chain Attestation & Provenance Graph | ⏳ Planned |
-| **P25** | Semantic Risk Engine | ⏳ Planned |
+| **P24** | Supply-Chain Attestation & Provenance Graph | ✅ **Completed** (Unreleased) |
+| **P25** | Semantic Risk Engine | ✅ **Completed** (Unreleased) |
 | **P26** | Runtime Verification | ⏳ Planned |
 | **P27** | Pattern Mining Engine | ⏳ Planned |
 | **P28** | Self-Learning Transformation Library | ⏳ Planned |
@@ -403,9 +403,9 @@ Risk Classification
 
 ---
 
-### P24 — Supply-Chain Attestation & Provenance Graph
+### P24 — Supply-Chain Attestation & Provenance Graph ✅ (Unreleased)
 
-> **From HMAC attestation → SLSA v1.0 & in-toto-style provenance graph**
+> **Implemented (`amstralift.provenance`) — From HMAC attestation → SLSA v1.0 & in-toto-style provenance graph**
 
 ```text
 Source Revision (git SHA)
@@ -475,15 +475,15 @@ Integrity Status:      CRYPTOGRAPHICALLY VERIFIED & UNTAMPERED
    - `amstralift provenance generate`: Creates a cryptographically signed provenance envelope for an executed modernization plan.
    - `amstralift provenance verify`: Validates signatures, materials, and verification proofs across all executed transformations.
    - `amstralift provenance query <path>`: Queries the provenance graph for a specific file or symbol history.
-   - `amstralift provenance export --format [slsa|cyclonedx|spdx]`: Generates industry-standard supply-chain compliance artifacts.
+   - `amstralift provenance export --format [cyclonedx|spdx]`: Generates signed industry-standard supply-chain compliance SBOM artifacts.
 
 **Evolution from:** Existing HMAC attestation in `core/crypto.py` and P23 human decision signatures.
 
 ---
 
-### P25 — Semantic Risk Engine
+### P25 — Semantic Risk Engine ✅ (Unreleased)
 
-> **Gate 6 evolves from pass/fail → risk quantification**
+> **Implemented (`amstralift.semantic.risk_engine`) — Gate 6 evolves from pass/fail → risk quantification**
 
 ```text
 Semantic Change

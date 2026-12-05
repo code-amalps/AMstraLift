@@ -5,6 +5,23 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **P24 — Supply-Chain Attestation & Provenance Graph (`amstralift.provenance`)**:
+  - Signature-agnostic in-toto Statement v1 & SLSA v1.0 provenance envelopes (`ProvenanceEnvelope`, `InTotoStatement`, `SlsaProvenancePredicate`) with canonical sorted-key JSON serialization for byte-for-byte determinism.
+  - Pluggable `Signer` / `Verifier` interfaces supporting `HmacSha256Signer` (`AMSTRALIFT_HMAC_SECRET` via `core.crypto`) and asymmetric `Ed25519Signer` (optional `cryptography` dependency via `amstralift[ed25519]` / `amstralift[provenance]` failing cleanly with actionable install guidance when absent).
+  - Provenance generator (`ProvenanceGenerator`) & verifier (`ProvenanceVerifier`) capturing source git commit, tool version, Policy-as-Code SHA-256 hash, resolved dependency state, and 6-gate verification receipts while validating schema, algorithm, signature, and working-tree file hashes.
+  - Transformation lineage builder (`build_transformation_lineage`) mapping altered files (`input_sha256` $\to$ authorizing rule IDs $\to$ `output_sha256` $\to$ policy verdict + 6-gate proofs) and linking verified P23 `HumanDecision` HMAC signatures (`collect_approval_linkages`).
+  - Forensic query engine (`ProvenanceQueryEngine`) and signed CycloneDX v1.5 & SPDX v2.3 SBOM exporter (`SBOMExporter`).
+  - CLI commands: `amstralift provenance generate`, `amstralift provenance verify`, `amstralift provenance query <path> [--json]`, and `amstralift provenance export --format cyclonedx|spdx`.
+- **P25 — Semantic Risk Engine (`amstralift.semantic.risk_engine`)**:
+  - Evolves Gate 6 (`SemanticDiffEngine`) from binary pass/fail into quantified risk classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and numeric scoring (`0..100`) across private helpers, public methods, internal configs, API response shapes, removed API routes, and DB schema changes.
+  - Feeds directly into P23 `ApprovalEvaluator` (`CRITICAL` $\to$ `BLOCK`, `HIGH`/`MEDIUM` $\to$ `REVIEW`, `LOW` $\to$ `AUTO`) and attaches per-file risk summaries to P24 provenance lineage.
+  - Dedicated CLI command: `amstralift risk assess --repo <dir> [--before <dir>] [--json]`.
+
+---
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
