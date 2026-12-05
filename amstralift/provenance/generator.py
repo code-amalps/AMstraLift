@@ -22,6 +22,7 @@ from amstralift.core.workspace import get_head_commit, run_git
 from amstralift.evidence.models import EvidenceBundle, GateVerificationRecord
 from amstralift.planning.models import ModernizationPlan
 from amstralift.policy import PolicyEvaluationReport, PolicyEvaluator, load_policy
+from amstralift.provenance.lineage import build_transformation_lineage, collect_approval_linkages
 from amstralift.provenance.models import (
     BuildDefinition,
     BuilderInfo,
@@ -247,6 +248,9 @@ class ProvenanceGenerator:
         head_commit: str | None = None,
         subject_files: list[str] | None = None,
         lineage_records: list[FileLineageRecord] | None = None,
+        approval_secret: str | None = None,
+        input_hashes: dict[str, str] | None = None,
+        semantic_risk_map: dict[str, str] | None = None,
         timestamp: str | None = None,
         parameters: dict[str, Any] | None = None,
         semantic_risk_summary: dict[str, Any] | None = None,
@@ -328,8 +332,31 @@ class ProvenanceGenerator:
         verification_rec = evidence_bundle.verification if evidence_bundle else None
         receipts = _build_gate_receipts(verification_rec, gate_overrides=gate_receipts)
 
-        # Lineage & subjects
-        lineage = list(lineage_records or [])
+        # P23 Approval Linkage & Transformation Lineage
+        approvals = collect_approval_linkages(
+            root,
+            plan_id=plan.plan_id if plan else None,
+            approval_secret=approval_secret,
+        )
+
+        if lineage_records is not None:
+            lineage = list(lineage_records)
+        else:
+            lineage = build_transformation_lineage(
+                root,
+                source_commit=actual_source,
+                head_commit=actual_head,
+                ecosystem=effective_eco,
+                policy_verdict=policy_summary.verdict,
+                gate_receipts=receipts,
+                approvals=approvals,
+                evidence_bundle=evidence_bundle,
+                plan=plan,
+                explicit_files=subject_files,
+                input_hashes=input_hashes,
+                semantic_risk_map=semantic_risk_map,
+            )
+
         subject_paths = subject_files
         if subject_paths is None and lineage:
             subject_paths = [rec.file_path for rec in lineage if rec.change_type != "deleted"]
@@ -408,7 +435,7 @@ class ProvenanceGenerator:
             policy=policy_summary,
             resolved_versions=deps_map,
             gate_receipts=receipts,
-            approvals=[],
+            approvals=approvals,
             lineage=lineage,
             semantic_risk_summary=semantic_risk_summary,
         )

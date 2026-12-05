@@ -4,6 +4,7 @@ Engineered by Amal P S for AMstraLift Generation 3 (Enterprise Scale).
 """
 
 from amstralift.provenance.generator import DEFAULT_PROVENANCE_REL_PATH, ProvenanceGenerator
+from amstralift.provenance.lineage import build_transformation_lineage, collect_approval_linkages
 from amstralift.provenance.models import (
     IN_TOTO_STATEMENT_V1,
     SLSA_PROVENANCE_V1,
@@ -77,8 +78,10 @@ __all__ = [
     "Signer",
     "SlsaProvenancePredicate",
     "Verifier",
+    "build_transformation_lineage",
     "canonical_json_bytes",
     "canonical_statement_bytes",
+    "collect_approval_linkages",
     "create_signer",
     "create_verifier",
     "generate_ed25519_keypair",
