@@ -54,6 +54,7 @@ def suppress_console_for_gui() -> None:
             "approve",
             "approval",
             "provenance",
+            "risk",
         }
         if any(a in cli_commands for a in args):
             return
@@ -2952,6 +2953,138 @@ def provenance_export_cmd(
         )
     else:
         typer.echo(sbom_json, nl=False)
+
+
+risk_app = typer.Typer(
+    name="risk",
+    help="Semantic Risk Engine & Gate 6 Quantification (P25).",
+    no_args_is_help=True,
+)
+app.add_typer(risk_app, name="risk")
+
+
+@risk_app.command("assess")
+def risk_assess_cmd(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Target modernized repository directory (after state)."),
+    ] = Path("."),
+    before: Annotated[
+        Optional[Path],
+        typer.Option("--before", "-b", help="Optional baseline directory (before state). Defaults to git baseline."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output SemanticRiskReport as raw JSON."),
+    ] = False,
+):
+    """Quantify semantic changes into LOW / MEDIUM / HIGH / CRITICAL risk and P23 routing (P25)."""
+    import shutil
+    import tempfile
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.core.workspace import run_git
+    from amstralift.semantic import SemanticRiskEngine, SemanticRiskLevel
+
+    if not repo.is_dir():
+        console.print(f"[bold red]✖ Error:[/bold red] Target directory does not exist: {repo.resolve()}")
+        raise typer.Exit(code=1)
+
+    temp_baseline: Optional[Path] = None
+    try:
+        if before is not None:
+            if not before.is_dir():
+                console.print(f"[bold red]✖ Error:[/bold red] Baseline directory does not exist: {before.resolve()}")
+                raise typer.Exit(code=1)
+            before_dir = before.resolve()
+        else:
+            # Determine git baseline: HEAD if dirty working tree exists, else HEAD~1
+            st = run_git(["status", "--porcelain"], cwd=repo)
+            has_dirty = bool(st.returncode == 0 and st.stdout.strip())
+            ref = "HEAD" if has_dirty else "HEAD~1"
+            rev_check = run_git(["rev-parse", "--verify", ref], cwd=repo)
+            if rev_check.returncode != 0:
+                rev_check = run_git(["rev-parse", "--verify", "HEAD"], cwd=repo)
+                ref = "HEAD"
+            if rev_check.returncode != 0:
+                console.print(
+                    "[bold red]✖ Error:[/bold red] No --before baseline supplied and target has no Git history."
+                )
+                raise typer.Exit(code=1)
+
+            temp_baseline = Path(tempfile.mkdtemp(prefix="amstralift_risk_base_"))
+            ls_res = run_git(["ls-tree", "-r", "--name-only", ref], cwd=repo)
+            if ls_res.returncode == 0:
+                import subprocess
+
+                for rel in ls_res.stdout.splitlines():
+                    rel_clean = rel.strip()
+                    if not rel_clean or rel_clean.startswith(".amstralift/"):
+                        continue
+                    proc = subprocess.run(
+                        ["git", "show", f"{ref}:{rel_clean}"],
+                        cwd=repo,
+                        capture_output=True,
+                        check=False,
+                    )
+                    if proc.returncode == 0:
+                        dest = temp_baseline / rel_clean
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(proc.stdout)
+            before_dir = temp_baseline
+
+        report = SemanticRiskEngine.assess_repositories(before_dir, repo)
+    finally:
+        if temp_baseline is not None and temp_baseline.exists():
+            shutil.rmtree(temp_baseline, ignore_errors=True)
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+        return
+
+    color_map = {
+        SemanticRiskLevel.LOW: "green",
+        SemanticRiskLevel.MEDIUM: "yellow",
+        SemanticRiskLevel.HIGH: "bold yellow",
+        SemanticRiskLevel.CRITICAL: "bold red",
+    }
+    rk_color = color_map.get(report.overall_risk, "white")
+    console.print(
+        Panel(
+            f"[bold]Repository:[/bold] [white]{repo.resolve().name}[/white]\n"
+            f"[bold]Overall Semantic Risk:[/bold] [{rk_color}]{report.overall_risk.value.upper()}[/{rk_color}] "
+            f"(Score: [cyan]{report.risk_score}/100[/cyan])\n"
+            f"[bold]P23 Approval Routing:[/bold] [magenta]{report.approval_recommendation.value.upper()}[/magenta]\n"
+            f"[bold]Findings Count:[/bold] {len(report.findings)}\n"
+            f"[bold]Summary:[/bold] {report.summary}",
+            title="Semantic Risk Assessment (P25) — Engineered by Amal P S",
+            border_style=rk_color.replace("bold ", ""),
+        )
+    )
+
+    if report.findings:
+        table = Table(
+            title=f"Quantified Semantic Changes ({len(report.findings)})",
+            header_style="bold cyan",
+            border_style="dim",
+        )
+        table.add_column("Risk", style="bold")
+        table.add_column("Score", style="cyan")
+        table.add_column("Change Kind", style="magenta")
+        table.add_column("Target", style="white")
+        table.add_column("File", style="dim")
+
+        for f in report.findings:
+            c = color_map.get(f.risk_level, "white")
+            table.add_row(
+                f"[{c}]{f.risk_level.value.upper()}[/{c}]",
+                str(f.score),
+                f.kind.value,
+                f.target,
+                f.file_path or "-",
+            )
+        console.print(table)
 
 
 @app.command()

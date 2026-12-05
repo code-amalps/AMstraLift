@@ -10,10 +10,12 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Literal
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, computed_field
+
+from amstralift.semantic.risk_models import SemanticRiskReport
 
 
 class ContractChangeType(str, Enum):
@@ -148,13 +150,17 @@ class ModernizationContract(BaseModel):
 
 
 class Gate6Result(BaseModel):
-    """Outcome of Gate 6: Semantic & Contract Diff verification."""
+    """Outcome of Gate 6: Semantic & Contract Diff verification with P25 risk quantification."""
 
     status: Literal["passed", "passed_with_expected_changes", "failed"] = "passed"
     violations: list[SemanticDiffItem] = Field(default_factory=list)
     expected_changes: list[SemanticDiffItem] = Field(default_factory=list)
     compatible_additions: list[SemanticDiffItem] = Field(default_factory=list)
     summary: str = ""
+    risk_level: Literal["low", "medium", "high", "critical"] = "low"
+    risk_score: int = 0
+    approval_recommendation: Literal["auto", "review", "block"] = "auto"
+    risk_report: SemanticRiskReport | None = None
 
     @computed_field
     def is_passed(self) -> bool:

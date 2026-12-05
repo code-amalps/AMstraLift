@@ -21,9 +21,18 @@ from amstralift.semantic.models import (
     SemanticSnapshot,
     SymbolItem,
 )
+from amstralift.semantic.risk_engine import SemanticRiskEngine
+from amstralift.semantic.risk_models import (
+    ApprovalRecommendation,
+    SemanticChangeKind,
+    SemanticRiskFinding,
+    SemanticRiskLevel,
+    SemanticRiskReport,
+)
 
 __all__ = [
     "AllowedContractRule",
+    "ApprovalRecommendation",
     "ConfigItem",
     "ConfigurationExtractor",
     "ContractChangeType",
@@ -32,8 +41,13 @@ __all__ = [
     "ModernizationContract",
     "RouteExtractor",
     "RouteItem",
+    "SemanticChangeKind",
     "SemanticDiffEngine",
     "SemanticDiffItem",
+    "SemanticRiskEngine",
+    "SemanticRiskFinding",
+    "SemanticRiskLevel",
+    "SemanticRiskReport",
     "SemanticSeverity",
     "SemanticSnapshot",
     "SymbolItem",

@@ -42,6 +42,7 @@ class ApprovalTriggerType(str, Enum):
     SECURITY_OVERRIDE = "security_override"
     RISKY_TRANSFORMATION = "risky_transformation"
     POLICY_REVIEW_FLAG = "policy_review_flag"
+    SEMANTIC_RISK = "semantic_risk"
 
 
 class ApprovalTrigger(BaseModel):

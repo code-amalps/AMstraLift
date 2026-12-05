@@ -37,6 +37,7 @@ class ApprovalEvaluator:
         plan: ModernizationPlan,
         repo_path: Optional[Path] = None,
         policy_report: Optional[Any] = None,
+        semantic_risk: Optional[Any] = None,
     ) -> ApprovalRequest:
         """Evaluate a modernization plan and determine risk tier and approval triggers."""
         triggers: list[ApprovalTrigger] = []
@@ -149,6 +150,62 @@ class ApprovalEvaluator:
                         title="Policy Governance Review Flag",
                         description=f"Enterprise policy flagged {len(review_msgs)} condition(s) for review.",
                         affected_targets=review_msgs[:5],
+                    )
+                )
+
+        # 6. Trigger: P25 Semantic Risk Quantification (CRITICAL -> BLOCK, HIGH/MEDIUM -> REVIEW, LOW -> AUTO)
+        risk_report = semantic_risk
+        if risk_report is None and hasattr(plan, "metadata") and plan.metadata:
+            raw_risk = plan.metadata.get("semantic_risk")
+            if raw_risk is not None:
+                from amstralift.semantic.risk_models import SemanticRiskReport
+
+                risk_report = (
+                    raw_risk
+                    if isinstance(raw_risk, SemanticRiskReport)
+                    else SemanticRiskReport.model_validate(raw_risk)
+                )
+
+        if risk_report is not None:
+            level_str = (
+                risk_report.overall_risk.value
+                if hasattr(risk_report.overall_risk, "value")
+                else str(risk_report.overall_risk)
+            ).lower()
+            affected = [
+                f"{f.kind.value}:{f.target}"
+                for f in getattr(risk_report, "findings", [])[:10]
+            ]
+            if level_str == "critical":
+                is_blocked = True
+                triggers.append(
+                    ApprovalTrigger(
+                        trigger_type=ApprovalTriggerType.SEMANTIC_RISK,
+                        severity="critical",
+                        title=f"Critical Semantic Risk (score={getattr(risk_report, 'risk_score', 100)}/100)",
+                        description=getattr(
+                            risk_report,
+                            "summary",
+                            "Critical semantic risk detected; blocking automated publication.",
+                        ),
+                        affected_targets=affected,
+                    )
+                )
+            elif level_str in ("high", "medium"):
+                triggers.append(
+                    ApprovalTrigger(
+                        trigger_type=ApprovalTriggerType.SEMANTIC_RISK,
+                        severity="warning",
+                        title=(
+                            f"{level_str.upper()} Semantic Risk "
+                            f"(score={getattr(risk_report, 'risk_score', 0)}/100)"
+                        ),
+                        description=getattr(
+                            risk_report,
+                            "summary",
+                            f"{level_str.upper()} semantic risk requires human sign-off.",
+                        ),
+                        affected_targets=affected,
                     )
                 )
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
 
 from amstralift.semantic.extractors.config_extractor import ConfigurationExtractor
 from amstralift.semantic.extractors.route_extractor import RouteExtractor
@@ -21,6 +20,7 @@ from amstralift.semantic.models import (
     SemanticSeverity,
     SemanticSnapshot,
 )
+from amstralift.semantic.risk_engine import SemanticRiskEngine
 
 logger = logging.getLogger(__name__)
 
@@ -206,12 +206,19 @@ class SemanticDiffEngine:
             status = "passed"
             summary = "Gate 6 PASSED: Observable contracts fully preserved (0 contract violations)."
 
+        residual_diffs = [d for d in diffs if not d.is_expected]
+        risk_report = SemanticRiskEngine.assess_diffs(residual_diffs)
+
         return Gate6Result(
             status=status,
             violations=violations,
             expected_changes=expected_changes,
             compatible_additions=compatible_additions,
             summary=summary,
+            risk_level=risk_report.overall_risk.value,
+            risk_score=risk_report.risk_score,
+            approval_recommendation=risk_report.approval_recommendation.value,
+            risk_report=risk_report,
         )
 
     def run_gate_6(
@@ -224,4 +231,15 @@ class SemanticDiffEngine:
         before_snap = self.take_snapshot(repo_before)
         after_snap = self.take_snapshot(repo_after)
         diffs = self.diff_snapshots(before_snap, after_snap)
-        return self.evaluate_contract(diffs, contract)
+        gate_result = self.evaluate_contract(diffs, contract)
+        residual_diffs = [d for d in diffs if not d.is_expected]
+        deep_risk = SemanticRiskEngine.assess_repositories(
+            repo_before,
+            repo_after,
+            diffs=residual_diffs,
+        )
+        gate_result.risk_level = deep_risk.overall_risk.value
+        gate_result.risk_score = deep_risk.risk_score
+        gate_result.approval_recommendation = deep_risk.approval_recommendation.value
+        gate_result.risk_report = deep_risk
+        return gate_result

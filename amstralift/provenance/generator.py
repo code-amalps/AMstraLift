@@ -239,6 +239,7 @@ class ProvenanceGenerator:
         approval_secret: str | None = None,
         input_hashes: dict[str, str] | None = None,
         semantic_risk_map: dict[str, str] | None = None,
+        semantic_risk_report: Any | None = None,
         timestamp: str | None = None,
         parameters: dict[str, Any] | None = None,
         semantic_risk_summary: dict[str, Any] | None = None,
@@ -327,6 +328,25 @@ class ProvenanceGenerator:
             approval_secret=approval_secret,
         )
 
+        effective_risk_map = dict(semantic_risk_map or {})
+        effective_risk_summary = semantic_risk_summary
+        if semantic_risk_report is not None:
+            if effective_risk_summary is None and hasattr(semantic_risk_report, "model_dump"):
+                effective_risk_summary = semantic_risk_report.model_dump(mode="json")
+            if not effective_risk_map and hasattr(semantic_risk_report, "findings"):
+                rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+                for finding in semantic_risk_report.findings:
+                    fp = getattr(finding, "file_path", "")
+                    if fp:
+                        lvl = (
+                            finding.risk_level.value
+                            if hasattr(finding.risk_level, "value")
+                            else str(finding.risk_level)
+                        ).lower()
+                        prev = effective_risk_map.get(fp)
+                        if prev is None or rank.get(lvl, 0) > rank.get(prev, 0):
+                            effective_risk_map[fp] = lvl
+
         if lineage_records is not None:
             lineage = list(lineage_records)
         else:
@@ -342,7 +362,7 @@ class ProvenanceGenerator:
                 plan=plan,
                 explicit_files=subject_files,
                 input_hashes=input_hashes,
-                semantic_risk_map=semantic_risk_map,
+                semantic_risk_map=effective_risk_map or None,
             )
 
         subject_paths = subject_files
@@ -425,7 +445,7 @@ class ProvenanceGenerator:
             gate_receipts=receipts,
             approvals=approvals,
             lineage=lineage,
-            semantic_risk_summary=semantic_risk_summary,
+            semantic_risk_summary=effective_risk_summary,
         )
 
         statement = InTotoStatement(subject=subjects, predicate=predicate)
