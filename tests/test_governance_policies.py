@@ -104,7 +104,7 @@ def test_angular_adapter_with_lts_policy(tmp_path: Path):
         verified_by="Frontend Platform Lead",
     )
 
-    adapter = AngularAdapter(lts_config=lts_config)
+    adapter = AngularAdapter(lts_config=lts_config, reference_date=date(2026, 9, 27))
 
     def mock_fetch(pkg: str, target_major: int | None = None):
         if target_major == 18:
@@ -163,6 +163,7 @@ def test_python_runtime_apply_default(sample_python_runtime_config):
     decision = PythonRuntimeGovernance.evaluate(
         config=sample_python_runtime_config,
         repo_requires_python=None,
+        reference_date=date(2026, 9, 27),
     )
     assert decision.action == "APPLY_DEFAULT"
     assert decision.resolved_runtime == ">=3.12"

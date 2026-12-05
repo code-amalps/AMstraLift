@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -1202,11 +1203,13 @@ class AngularAdapter(BaseAdapter):
         timeout_seconds: float = 10.0,
         lts_config: AngularLTSConfig | None = None,
         incremental: bool = False,
+        reference_date: date | None = None,
     ):
         self.registry_url = registry_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.lts_config = lts_config
         self.incremental = incremental
+        self.reference_date = reference_date
 
     @property
     def name(self) -> str:
@@ -1281,7 +1284,10 @@ class AngularAdapter(BaseAdapter):
         target_major = None
         policy_reason = ""
         if self.lts_config:
-            policy_decision = AngularLTSGovernance.evaluate(self.lts_config)
+            policy_decision = AngularLTSGovernance.evaluate(
+                self.lts_config,
+                reference_date=self.reference_date,
+            )
             target_major = policy_decision.target_major if not policy_decision.use_latest_fallback else None
             if target_major is not None and latest_ga_major is not None and target_major > latest_ga_major:
                 target_major = latest_ga_major
