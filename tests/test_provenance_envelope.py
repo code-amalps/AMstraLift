@@ -12,32 +12,32 @@ from pathlib import Path
 import pytest
 
 from amstralift.core.crypto import compute_sha256
-from amstralift.provenance.models import (
+from amstralift.provenance import (
+    ED25519_ALGORITHM_ID,
+    HMAC_ALGORITHM_ID,
     IN_TOTO_STATEMENT_V1,
     SLSA_PROVENANCE_V1,
     AuthorizingRuleRef,
     BuildDefinition,
     BuilderInfo,
     BuildMetadata,
+    Ed25519Signer,
+    Ed25519Verifier,
     FileLineageRecord,
     GateProofReceipt,
+    HmacSha256Signer,
+    HmacSha256Verifier,
     InTotoStatement,
+    MissingCryptoDependencyError,
     PolicySummary,
     ProvenanceEnvelope,
+    ProvenanceGenerator,
+    ProvenanceSigningError,
+    ProvenanceVerificationError,
+    ProvenanceVerifier,
     ResourceDescriptor,
     RunDetails,
     SlsaProvenancePredicate,
-)
-from amstralift.provenance.signers import (
-    ED25519_ALGORITHM_ID,
-    HMAC_ALGORITHM_ID,
-    Ed25519Signer,
-    Ed25519Verifier,
-    HmacSha256Signer,
-    HmacSha256Verifier,
-    MissingCryptoDependencyError,
-    ProvenanceSigningError,
-    ProvenanceVerificationError,
     canonical_statement_bytes,
     create_signer,
     create_verifier,
@@ -253,3 +253,64 @@ def test_unknown_algorithm_rejected():
         create_signer("rsa-pkcs1")
     with pytest.raises(ProvenanceVerificationError, match="Unknown provenance signature algorithm"):
         create_verifier("rsa-pkcs1")
+
+
+def test_generator_and_verifier_working_tree_tamper_detection(tmp_path: Path):
+    repo = tmp_path / "sample-py-repo"
+    repo.mkdir()
+    (repo / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    (repo / "requirements.txt").write_text("httpx==0.28.1\n", encoding="utf-8")
+    (repo / "app.py").write_text("def hello():\n    return 'ok'\n", encoding="utf-8")
+
+    priv_pem, pub_pem = generate_ed25519_keypair()
+    fixed_ts = "2026-12-05T12:00:00+00:00"
+    env1 = ProvenanceGenerator.generate(
+        repo_path=repo,
+        algorithm="ed25519",
+        key=priv_pem,
+        subject_files=["app.py", "requirements.txt"],
+        timestamp=fixed_ts,
+    )
+    env2 = ProvenanceGenerator.generate(
+        repo_path=repo,
+        algorithm="ed25519",
+        key=priv_pem,
+        subject_files=["requirements.txt", "app.py"],
+        timestamp=fixed_ts,
+    )
+    assert env1.to_canonical_json() == env2.to_canonical_json()
+    assert env1.statement.predicate.resolved_versions["httpx"] == "0.28.1"
+
+    saved = ProvenanceGenerator.save(env1, repo_path=repo)
+    ok = ProvenanceVerifier.verify_file(saved, key=pub_pem, repo_path=repo)
+    assert ok.valid is True
+    assert ok.signature_valid is True
+    assert ok.working_tree_valid is True
+    assert ok.checked_files == 2
+
+    # 1. File edit in working tree must fail verification
+    (repo / "app.py").write_text("def hello():\n    return 'hacked'\n", encoding="utf-8")
+    bad_file = ProvenanceVerifier.verify_file(saved, key=pub_pem, repo_path=repo)
+    assert bad_file.valid is False
+    assert bad_file.working_tree_valid is False
+    assert "app.py" in bad_file.mismatched_files
+
+    # Restore file, tamper with envelope JSON field -> fails digest & signature
+    (repo / "app.py").write_text("def hello():\n    return 'ok'\n", encoding="utf-8")
+    raw_doc = json.loads(saved.read_text(encoding="utf-8"))
+    raw_doc["statement"]["predicate"]["tool_version"] = "99.0.0"
+    saved.write_text(json.dumps(raw_doc, indent=2), encoding="utf-8")
+    bad_env = ProvenanceVerifier.verify_file(saved, key=pub_pem, repo_path=repo)
+    assert bad_env.valid is False
+    assert bad_env.payload_digest_valid is False
+    assert bad_env.signature_valid is False
+
+    # Unknown algorithm in envelope -> rejected cleanly
+    raw_doc["signature"]["algorithm"] = "bogus-algo"
+    saved.write_text(json.dumps(raw_doc, indent=2), encoding="utf-8")
+    bad_algo = ProvenanceVerifier.verify_file(saved, key=pub_pem, repo_path=repo)
+    assert bad_algo.valid is False
+    assert any("Unknown provenance signature algorithm" in e for e in bad_algo.errors)
+

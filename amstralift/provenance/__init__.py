@@ -3,6 +3,7 @@
 Engineered by Amal P S for AMstraLift Generation 3 (Enterprise Scale).
 """
 
+from amstralift.provenance.generator import DEFAULT_PROVENANCE_REL_PATH, ProvenanceGenerator
 from amstralift.provenance.models import (
     IN_TOTO_STATEMENT_V1,
     SLSA_PROVENANCE_V1,
@@ -41,8 +42,10 @@ from amstralift.provenance.signers import (
     create_verifier,
     generate_ed25519_keypair,
 )
+from amstralift.provenance.verifier import ProvenanceVerifier
 
 __all__ = [
+    "DEFAULT_PROVENANCE_REL_PATH",
     "ED25519_ALGORITHM_ID",
     "HMAC_ALGORITHM_ID",
     "IN_TOTO_STATEMENT_V1",
@@ -63,9 +66,11 @@ __all__ = [
     "MissingCryptoDependencyError",
     "PolicySummary",
     "ProvenanceEnvelope",
+    "ProvenanceGenerator",
     "ProvenanceSigningError",
     "ProvenanceVerificationError",
     "ProvenanceVerificationResult",
+    "ProvenanceVerifier",
     "ResourceDescriptor",
     "RunDetails",
     "SignatureBlock",

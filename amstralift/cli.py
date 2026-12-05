@@ -53,6 +53,7 @@ def suppress_console_for_gui() -> None:
             "campaign",
             "approve",
             "approval",
+            "provenance",
         }
         if any(a in cli_commands for a in args):
             return
@@ -2613,6 +2614,189 @@ def approve_check_cmd(
         for tr in request.triggers:
             table.add_row(tr.trigger_type.value.upper(), tr.severity.upper(), tr.title)
         console.print(table)
+
+
+provenance_app = typer.Typer(
+    name="provenance",
+    help="Supply-Chain Attestation & Provenance Graph Engine (P24).",
+    no_args_is_help=True,
+)
+app.add_typer(provenance_app, name="provenance")
+
+
+@provenance_app.command("generate")
+def provenance_generate_cmd(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Target repository directory."),
+    ] = Path("."),
+    out: Annotated[
+        Optional[Path],
+        typer.Option("--out", "-o", help="Output path for signed provenance envelope JSON."),
+    ] = None,
+    signer_algo: Annotated[
+        str,
+        typer.Option("--signer", "-s", help="Signing algorithm: hmac or ed25519."),
+    ] = "hmac",
+    key: Annotated[
+        Optional[str],
+        typer.Option("--key", "-k", help="Signing key string or path to PEM/secret key file."),
+    ] = None,
+    ecosystem: Annotated[
+        Optional[str],
+        typer.Option("--ecosystem", "-e", help="Ecosystem override (angular, react, dotnet, python)."),
+    ] = None,
+    target: Annotated[
+        Optional[str],
+        typer.Option("--target", "-t", help="Target framework version."),
+    ] = None,
+    evidence_file: Annotated[
+        Optional[Path],
+        typer.Option("--evidence", help="Optional path to Stage A EvidenceBundle JSON file."),
+    ] = None,
+    source_commit: Annotated[
+        Optional[str],
+        typer.Option("--source-commit", help="Explicit source git commit SHA prior to modernization."),
+    ] = None,
+    timestamp: Annotated[
+        Optional[str],
+        typer.Option("--timestamp", help="Explicit ISO-8601 execution timestamp for deterministic output."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print signed provenance envelope JSON to stdout."),
+    ] = False,
+):
+    """Generate a cryptographically signed SLSA v1.0 / in-toto provenance envelope (P24)."""
+    from rich.panel import Panel
+
+    from amstralift.evidence.models import EvidenceBundle
+    from amstralift.provenance import ProvenanceGenerator, ProvenanceSigningError
+
+    if not repo.is_dir():
+        console.print(f"[bold red]✖ Error:[/bold red] Target directory does not exist: {repo.resolve()}")
+        raise typer.Exit(code=1)
+
+    evidence_bundle = None
+    if evidence_file is not None:
+        if not evidence_file.is_file():
+            console.print(f"[bold red]✖ Error:[/bold red] Evidence file not found: {evidence_file.resolve()}")
+            raise typer.Exit(code=1)
+        evidence_bundle = EvidenceBundle.model_validate_json(
+            evidence_file.read_text(encoding="utf-8")
+        )
+
+    try:
+        envelope = ProvenanceGenerator.generate(
+            repo_path=repo,
+            algorithm=signer_algo,
+            key=key,
+            ecosystem=ecosystem,
+            target_version=target,
+            evidence_bundle=evidence_bundle,
+            source_commit=source_commit,
+            timestamp=timestamp,
+        )
+    except ProvenanceSigningError as exc:
+        console.print(f"[bold red]✖ Provenance Signing Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    saved_path = ProvenanceGenerator.save(envelope, output_path=out, repo_path=repo)
+
+    if as_json:
+        typer.echo(envelope.to_canonical_json(indent=2))
+        return
+
+    pred = envelope.statement.predicate
+    console.print(
+        Panel(
+            f"[bold]Repository:[/bold] [white]{pred.repository_name}[/white]\n"
+            f"[bold]Ecosystem:[/bold] [magenta]{pred.ecosystem.upper()}[/magenta] | "
+            f"[bold]Tool Version:[/bold] [cyan]v{pred.tool_version}[/cyan]\n"
+            f"[bold]Source Commit:[/bold] [yellow]{pred.source_commit_sha[:12]}[/yellow] → "
+            f"[green]{pred.head_commit_sha[:12]}[/green]\n"
+            f"[bold]Algorithm:[/bold] [cyan]{envelope.signature.algorithm}[/cyan] "
+            f"([dim]{envelope.signature.key_id}[/dim])\n"
+            f"[bold]Payload SHA-256:[/bold] [dim]{envelope.payload_sha256[:24]}...[/dim]\n"
+            f"[bold]Saved Envelope:[/bold] [green]{saved_path}[/green]",
+            title="Supply-Chain Provenance Generated (P24) — Engineered by Amal P S",
+            border_style="green",
+        )
+    )
+
+
+@provenance_app.command("verify")
+def provenance_verify_cmd(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Target repository directory."),
+    ] = Path("."),
+    envelope_path: Annotated[
+        Optional[Path],
+        typer.Option("--in", "--envelope", "-i", help="Path to provenance envelope JSON file."),
+    ] = None,
+    key: Annotated[
+        Optional[str],
+        typer.Option("--key", "-k", help="Verification key string or path to PEM/secret file."),
+    ] = None,
+    check_files: Annotated[
+        bool,
+        typer.Option("--check-files/--no-check-files", help="Verify working-tree file SHA-256 hashes match."),
+    ] = True,
+    allow_embedded_key: Annotated[
+        bool,
+        typer.Option("--allow-embedded-key", help="Allow Ed25519 verification using embedded public key when --key/env omitted."),
+    ] = False,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output verification result as raw JSON."),
+    ] = False,
+):
+    """Verify provenance envelope schema, cryptographic signature, and working-tree file integrity (P24)."""
+    from rich.panel import Panel
+
+    from amstralift.provenance import ProvenanceGenerator, ProvenanceVerifier
+
+    target_env = envelope_path or ProvenanceGenerator.default_output_path(repo)
+    result = ProvenanceVerifier.verify_file(
+        target_env,
+        key=key,
+        repo_path=repo,
+        check_working_tree=check_files,
+        allow_embedded_key=allow_embedded_key,
+    )
+
+    if as_json:
+        typer.echo(result.model_dump_json(indent=2))
+        if not result.valid:
+            raise typer.Exit(code=1)
+        return
+
+    border = "green" if result.valid else "red"
+    status_badge = "[bold green]✔ VERIFIED[/bold green]" if result.valid else "[bold red]✖ FAILED[/bold red]"
+    body = (
+        f"[bold]Status:[/bold] {status_badge}\n"
+        f"[bold]Envelope:[/bold] [cyan]{target_env}[/cyan]\n"
+        f"[bold]Algorithm:[/bold] [magenta]{result.algorithm or 'unknown'}[/magenta]\n"
+        f"[bold]Schema Valid:[/bold] {result.schema_valid} | "
+        f"[bold]Payload Digest Valid:[/bold] {result.payload_digest_valid} | "
+        f"[bold]Signature Valid:[/bold] {result.signature_valid}\n"
+        f"[bold]Working-Tree Files Checked:[/bold] {result.checked_files} "
+        f"(Valid: {result.working_tree_valid})\n"
+        f"[bold]Summary:[/bold] {result.summary}"
+    )
+    if result.errors:
+        body += "\n\n[bold red]Errors:[/bold red]\n" + "\n".join(f"  • {e}" for e in result.errors)
+
+    console.print(
+        Panel(
+            body,
+            title="Supply-Chain Provenance Verification (P24) — Engineered by Amal P S",
+            border_style=border,
+        )
+    )
+    if not result.valid:
+        raise typer.Exit(code=1)
 
 
 @app.command()
