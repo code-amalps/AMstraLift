@@ -2799,6 +2799,93 @@ def provenance_verify_cmd(
         raise typer.Exit(code=1)
 
 
+@provenance_app.command("query")
+def provenance_query_cmd(
+    file_path: Annotated[
+        str,
+        typer.Argument(help="Repository-relative file path to inspect provenance for."),
+    ],
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Target repository directory."),
+    ] = Path("."),
+    envelope_path: Annotated[
+        Optional[Path],
+        typer.Option("--in", "--envelope", "-i", help="Path to provenance envelope JSON file."),
+    ] = None,
+    key: Annotated[
+        Optional[str],
+        typer.Option("--key", "-k", help="Optional verification key string or file path."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output forensic query result as raw JSON."),
+    ] = False,
+):
+    """Forensic 'why was this changed?' query for a file in the provenance graph (P24)."""
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.provenance import ProvenanceGenerator, ProvenanceQueryEngine
+
+    target_env = envelope_path or ProvenanceGenerator.default_output_path(repo)
+    try:
+        q = ProvenanceQueryEngine.query_file(
+            target_env,
+            file_path,
+            repo_path=repo,
+            key=key,
+        )
+    except FileNotFoundError as exc:
+        console.print(f"[bold red]✖ Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(q.model_dump_json(indent=2))
+        return
+
+    status_label = "[bold yellow]CHANGED[/bold yellow]" if q.changed else "[bold green]UNCHANGED[/bold green]"
+    sig_label = "[bold green]VERIFIED[/bold green]" if q.envelope_verified else "[dim]UNVERIFIED (pass --key to verify)[/dim]"
+    rules_str = ", ".join(f"{r.rule_id}@{r.rule_version}" for r in q.rules_applied) or "none"
+    gates_str = f"{len(q.gates_passed)}/6 passed"
+
+    console.print(
+        Panel(
+            f"[bold]File Path:[/bold] [cyan]{q.file_path}[/cyan]\n"
+            f"[bold]Status:[/bold] {status_label}\n"
+            f"[bold]Why Changed:[/bold] {q.reason}\n"
+            f"[bold]Revisions:[/bold] [yellow]{q.source_commit_sha[:12]}[/yellow] → [green]{q.head_commit_sha[:12]}[/green]\n"
+            f"[bold]Input SHA-256:[/bold] [dim]{q.input_sha256 or 'n/a (new file)'}[/dim]\n"
+            f"[bold]Output SHA-256:[/bold] [dim]{q.output_sha256 or 'n/a'}[/dim]\n"
+            f"[bold]Rules Applied:[/bold] [magenta]{rules_str}[/magenta]\n"
+            f"[bold]Authorizing Policy:[/bold] {q.policy_name} ({q.policy_verdict.upper()})\n"
+            f"[bold]Verification Proofs:[/bold] [green]{gates_str}[/green]\n"
+            f"[bold]Envelope Signature ({q.signature_algorithm}):[/bold] {sig_label}",
+            title="Forensic Provenance Query (P24) — Engineered by Amal P S",
+            border_style="cyan" if q.changed else "dim",
+        )
+    )
+
+    if q.approvers:
+        app_table = Table(
+            title=f"Linked Human Approvals ({len(q.approvers)})",
+            header_style="bold cyan",
+            border_style="dim",
+        )
+        app_table.add_column("Decision ID", style="cyan")
+        app_table.add_column("Reviewer", style="white")
+        app_table.add_column("Verdict", style="bold green")
+        app_table.add_column("HMAC Valid", style="bold")
+        for a in q.approvers:
+            app_table.add_row(
+                a.decision_id,
+                f"{a.reviewer_name} <{a.reviewer_email}>",
+                a.verdict.upper(),
+                "YES" if a.signature_verified else "NO",
+            )
+        console.print(app_table)
+
+
 @app.command()
 def version():
     """Display AMstraLift version and author attribution."""

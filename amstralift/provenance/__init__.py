@@ -25,6 +25,7 @@ from amstralift.provenance.models import (
     SignatureBlock,
     SlsaProvenancePredicate,
 )
+from amstralift.provenance.query import ProvenanceQueryEngine
 from amstralift.provenance.signers import (
     ED25519_ALGORITHM_ID,
     HMAC_ALGORITHM_ID,
@@ -68,6 +69,7 @@ __all__ = [
     "PolicySummary",
     "ProvenanceEnvelope",
     "ProvenanceGenerator",
+    "ProvenanceQueryEngine",
     "ProvenanceSigningError",
     "ProvenanceVerificationError",
     "ProvenanceVerificationResult",

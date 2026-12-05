@@ -113,3 +113,116 @@ def test_cli_provenance_generate_and_verify_ed25519(tmp_path: Path):
         ["provenance", "verify", "--repo", str(repo), "--key", str(wrong_file)],
     )
     assert wrong_res.exit_code != 0
+
+
+def test_cli_provenance_query_changed_and_unchanged_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from amstralift.approvals import ApprovalEvaluator, ApprovalQueue
+    from amstralift.evidence.models import (
+        EvidenceBundle,
+        GateVerificationRecord,
+        TransformationRecord,
+    )
+    from amstralift.planning.models import ModernizationPlan
+    from amstralift.provenance import ProvenanceGenerator
+
+    repo = tmp_path / "query-repo"
+    _init_git_repo(repo)
+    base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    # Modify service.py and commit, leaving requirements.txt unchanged
+    (repo / "service.py").write_text("def run():\n    return 42\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "update service"], cwd=repo, check=True, capture_output=True)
+    head_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    plan = ModernizationPlan(
+        plan_id="plan-query-001",
+        repo_path=str(repo),
+        ecosystem="python",
+        current_version="3.10",
+        target_version="3.12",
+        phases=[],
+    )
+    req = ApprovalEvaluator.evaluate(plan=plan, repo_path=repo)
+    ApprovalQueue.submit(req, base_dir=repo)
+    ApprovalQueue.approve(
+        req.request_id,
+        reviewer_name="Platform Lead",
+        reviewer_email="lead@example.com",
+        rationale="Query test approval",
+        base_dir=repo,
+    )
+
+    evidence = EvidenceBundle(
+        repo_name="query-repo",
+        repo_path=str(repo),
+        ecosystem="python",
+        transformations_applied=[
+            TransformationRecord(
+                adapter="python",
+                rule_id="python:ruff-typing",
+                file_path="service.py",
+                ast_nodes_changed=2,
+            )
+        ],
+        verification=GateVerificationRecord(
+            clean_install="passed",
+            build="passed",
+            tests="passed",
+            post_rescan="passed",
+            manifest_diff="passed",
+            gate_6_semantic_diff="passed",
+        ),
+    )
+
+    monkeypatch.setenv("AMSTRALIFT_HMAC_SECRET", "query-secret-key")
+    env = ProvenanceGenerator.generate(
+        repo_path=repo,
+        algorithm="hmac",
+        plan=plan,
+        evidence_bundle=evidence,
+        source_commit=base_sha,
+        head_commit=head_sha,
+        timestamp="2026-12-05T14:00:00+00:00",
+    )
+    ProvenanceGenerator.save(env, repo_path=repo)
+
+    # Query changed file (--json)
+    changed_res = runner.invoke(
+        app,
+        ["provenance", "query", "service.py", "--repo", str(repo), "--json"],
+    )
+    assert changed_res.exit_code == 0, changed_res.output
+    changed_data = json.loads(changed_res.stdout)
+    assert changed_data["changed"] is True
+    assert changed_data["envelope_verified"] is True
+    assert [r["rule_id"] for r in changed_data["rules_applied"]] == ["python:ruff-typing"]
+    assert len(changed_data["gates_passed"]) == 6
+    assert len(changed_data["approvers"]) == 1
+    assert changed_data["approvers"][0]["reviewer_name"] == "Platform Lead"
+    assert changed_data["input_sha256"] != changed_data["output_sha256"]
+
+    # Query unchanged file (Rich output + --json)
+    unchanged_text = runner.invoke(
+        app,
+        ["provenance", "query", "requirements.txt", "--repo", str(repo)],
+    )
+    assert unchanged_text.exit_code == 0, unchanged_text.output
+    assert "UNCHANGED" in unchanged_text.stdout
+
+    unchanged_json = runner.invoke(
+        app,
+        ["provenance", "query", "requirements.txt", "--repo", str(repo), "--json"],
+    )
+    assert unchanged_json.exit_code == 0
+    unchanged_data = json.loads(unchanged_json.stdout)
+    assert unchanged_data["changed"] is False
+    assert unchanged_data["rules_applied"] == []
+    assert unchanged_data["approvers"] == []
+
