@@ -506,7 +506,9 @@ LOW / MEDIUM / HIGH / CRITICAL
 
 ---
 
-### P26 — Runtime Verification
+### P26 — Runtime Verification ✅ (Unreleased)
+
+> **Implemented (`amstralift.runtime`) — Prove behavioral equivalence under synthetic workloads (`amstralift runtime verify` / `amstralift runtime probes`), alongside hardened Stage A Docker/Podman isolation (`amstralift.execution.ContainerSandboxRunner`)**
 
 > **Prove behavioral equivalence, not just build success.**
 
@@ -542,7 +544,9 @@ Verdict: EQUIVALENT ✓
 
 ## Generation 4 — Futuristic
 
-### P27 — AI-Assisted Rule Discovery
+### P27 — AI-Assisted Rule Discovery ✅ (Unreleased)
+
+> **Implemented (`amstralift.discovery`) — Deterministic AST & structural multi-repo pattern mining and corpus diff rule synthesis (`amstralift discover scan`), zero LLM SDK dependencies, strictly emitting `PENDING_HUMAN_REVIEW` `CandidateRule` proposals**
 
 > **Not AI-generated arbitrary code. Pattern mining → candidate deterministic rules.**
 
@@ -564,7 +568,9 @@ Deterministic rule (trusted)
 
 ---
 
-### P28 — Self-Learning Transformation Library
+### P28 — Self-Learning Transformation Library ✅ (Unreleased)
+
+> **Implemented (`amstralift.learning`) — Isolated `.amstralift/corpus/` ingestion, regression & negative-control validation fixtures, and mandatory HMAC-SHA256 human sign-off gating promotion into trusted P16 `TransformationNode` rules (`amstralift learn`)**
 
 ```text
 Successful modernizations
@@ -589,7 +595,9 @@ Trusted Rule
 
 ---
 
-### P29 — Universal Semantic Model
+### P29 — Universal Semantic Model ✅ (Unreleased)
+
+> **Implemented (`amstralift.semantic.universal`) — Ecosystem-independent `UniversalSoftwareModel` and semantic diff across Angular, React, Python, .NET, Java, and Go spanning all 10 contract classes (`amstralift usm` / `amstralift semantic`)**
 
 > **Gate 6 becomes ecosystem-independent.**
 
@@ -617,7 +625,9 @@ Authentication Boundary
 
 ---
 
-### P30 — Autonomous Modernization Agent
+### P30 — Autonomous Modernization Agent ✅ (Unreleased)
+
+> **Implemented (`amstralift.agent`) — Pluggable `ReasoningBackend` protocol (`HeuristicModernizationReasoner`) orchestrating USM, P17 plan, P18 conflicts, P20 policy, P19 execution, Gates + P25 risk + optional P26 runtime check, P23 human approval pause/halt, and P24 signed provenance (`amstralift agent plan` / `run`)**
 
 > **AI as planner/reasoner, AMstraLift as deterministic execution and verification authority.**
 

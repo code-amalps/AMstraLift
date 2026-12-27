@@ -19,6 +19,23 @@ This project follows [Semantic Versioning](https://semver.org/).
   - Evolves Gate 6 (`SemanticDiffEngine`) from binary pass/fail into quantified risk classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and numeric scoring (`0..100`) across private helpers, public methods, internal configs, API response shapes, removed API routes, and DB schema changes.
   - Feeds directly into P23 `ApprovalEvaluator` (`CRITICAL` $\to$ `BLOCK`, `HIGH`/`MEDIUM` $\to$ `REVIEW`, `LOW` $\to$ `AUTO`) and attaches per-file risk summaries to P24 provenance lineage.
   - Dedicated CLI command: `amstralift risk assess --repo <dir> [--before <dir>] [--json]`.
+- **Stage A Containerized Sandbox Isolation (`amstralift.execution.container_sandbox`)**:
+  - Added hardened least-privilege Docker/Podman sandbox runner (`ContainerSandboxRunner`, `ContainerSandboxConfig`, `SandboxIsolationMode`) enforcing `--cap-drop=ALL`, `no-new-privileges`, memory/CPU/PID caps, read-only root filesystem with `/tmp` `tmpfs`, isolated network mode (`--network=none` default), scrubbed environment variables, daemon availability probing, and explicit `CONTAINER_REQUIRED` vs `CONTAINER_IF_AVAILABLE` fallback semantics.
+- **P26 — Runtime Verification (`amstralift.runtime`)**:
+  - Added behavioral equivalence verifier (`RuntimeVerifier`, `SyntheticTrafficGenerator`, `SubprocessSandboxDeployment`) probing live HTTP URLs, isolated localhost subprocesses, or ASGI applications (via `TestClient`) to compare HTTP statuses, JSON payload schemas, canonical bodies (ignoring volatile trace fields), and latency drift (`EQUIVALENT`, `EQUIVALENT_WITH_DRIFT`, `DIVERGENT`, `ERROR`).
+  - CLI commands: `amstralift runtime probes` and `amstralift runtime verify`.
+- **P27 — Pattern Mining & Rule Discovery (`amstralift.discovery`)**:
+  - Deterministic Python AST (PEP 604 `Optional`/`Union`, PEP 585 builtins, `collections.abc`, removed `unittest` aliases) and Angular/React/.NET structural pattern mining plus multi-repo corpus diff extraction (`PatternMiningEngine`) synthesizing `CandidateRule` proposals strictly set to `PENDING_HUMAN_REVIEW` with zero LLM dependencies.
+  - CLI command: `amstralift discover scan`.
+- **P28 — Self-Learning Transformation Library (`amstralift.learning`)**:
+  - Isolated `.amstralift/corpus/` ingestion (`CorpusStore`), candidate mining (`SelfLearningLibrary`), validation fixture & negative-control regression testing (`ValidationFixture`), and mandatory HMAC-SHA256 human approval (`HumanApprovalRecord`) gating promotion (`promote_to_trusted`) to verified P16 `TransformationNode` instances (`GovernanceViolationError` blocks unvalidated, unapproved, or bot-triggered promotions).
+  - CLI commands: `amstralift learn ingest`, `extract`, `validate`, `approve`, and `list`.
+- **P29 — Universal Software Contract Model (`amstralift.semantic.universal`)**:
+  - Ecosystem-independent contract extraction and semantic diffing (`UniversalSemanticExtractor`, `UniversalSoftwareModel`, `UniversalSemanticDiff`) across Angular/TypeScript, React/JavaScript, Python, .NET/C#, Java, and Go spanning all 10 contract classes (`service`, `api`, `route`, `symbol`, `dependency`, `configuration`, `database`, `event`, `queue`, `auth_boundary`).
+  - CLI commands: `amstralift usm extract`, `amstralift usm diff` (and `amstralift semantic model` / `diff`).
+- **P30 — Autonomous Modernization Agent (`amstralift.agent`)**:
+  - Pluggable `ReasoningBackend` protocol with deterministic `HeuristicModernizationReasoner` directing the safety-bounded `AutonomousModernizationAgent` pipeline across USM extraction, planning, P18 conflict checks, P20 policy evaluation, P19 checkpointed execution, Gate 6 + P25 risk + optional P26 runtime verification, P23 human approval pause/halt, and P24 signed SLSA/in-toto provenance attestation.
+  - CLI commands: `amstralift agent plan` and `amstralift agent run`.
 
 ---
 

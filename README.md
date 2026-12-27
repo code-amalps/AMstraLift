@@ -365,7 +365,28 @@ uv run amstralift provenance export --repo ./my-project --format cyclonedx --out
 # 17. Assess Semantic Risk Quantification for Gate 6 Changes (P25 — Unreleased)
 uv run amstralift risk assess --repo ./my-project
 
-# 18. Launch the Desktop GUI
+# 18. Verify Runtime Behavioral Equivalence Under Synthetic Workloads (P26 — Unreleased)
+uv run amstralift runtime probes --repo ./my-project
+uv run amstralift runtime verify --before-url http://127.0.0.1:8001 --after-url http://127.0.0.1:8002 --health-path /health
+
+# 19. Mine Multi-Repository Modernization Patterns Deterministically (P27 — Unreleased)
+uv run amstralift discover scan --repo ./svc-a --repo ./svc-b
+
+# 20. Self-Learning Transformation Library with Human Approval Gate (P28 — Unreleased)
+uv run amstralift learn ingest --bundle ./bundle.json --directory .
+uv run amstralift learn extract --directory .
+uv run amstralift learn validate <rule-id> --fixtures ./fixtures.json
+uv run amstralift learn approve <rule-id> --approver "Lead Architect"
+
+# 21. Extract & Diff Universal Software Contract Models Across 6 Ecosystems (P29 — Unreleased)
+uv run amstralift usm extract --repo ./my-project
+uv run amstralift usm diff --before ./v1-repo --after ./v2-repo
+
+# 22. Run the Safety-Bounded Autonomous Modernization Agent Pipeline (P30 — Unreleased)
+uv run amstralift agent plan --repo ./my-project
+uv run amstralift agent run --repo ./my-project --dry-run
+
+# 23. Launch the Desktop GUI
 uv run amstralift gui
 ```
 
@@ -380,7 +401,7 @@ To save you time, here is what AMstraLift **cannot** or does **not** do today:
 3. **No test generation**: AMstraLift executes your *existing* test suite. If your project has 0% test coverage, Gate 3 will report `SKIPPED`—it cannot fabricate tests for you.
 4. **Karma requires a headless browser**: Angular unit tests running Karma need Chrome or Chromium installed on the host machine to execute headless tests. If missing, Gate 3 flags `UNCERTAIN`.
 5. **Does not prove mathematical correctness**: AMstraLift proves that your code compiles, tests pass, dependencies resolve, and semantic contracts (routes/symbols) are preserved. It does not replace code review.
-6. **Local user privileges & network access**: Verification gates (`npm install`, `ng build`, `npm test`, `dotnet build`) execute as child subprocesses directly under your user account with host network access. While sensitive environment tokens and package manager credentials are automatically scrubbed, dependency install scripts (`postinstall`) and tests run with your local user privileges. True containerized isolation (Docker/rootless containers) is on the active roadmap.
+6. **Local user privileges & network access**: By default, verification gates (`npm install`, `ng build`, `npm test`, `dotnet build`) execute as host child subprocesses under scrubbed credentials (`sanitize_environment`). For stronger isolation, `amstralift.execution.ContainerSandboxRunner` provides hardened least-privilege Docker/Podman container execution (`--cap-drop=ALL`, `no-new-privileges`, `--network=none`, `--read-only`, PID/memory/CPU limits) as an explicit execution envelope (`SandboxIsolationMode.CONTAINER_REQUIRED` / `CONTAINER_IF_AVAILABLE`).
 
 ---
 
@@ -451,10 +472,16 @@ uv run pytest
 ```
 
 ```text
-======================= 515 passed =======================
+======================= 532 passed =======================
 ```
 
 Key test suites included in the repository:
+- `tests/test_autonomous_agent.py` — Autonomous Modernization Agent orchestration, custom `ReasoningBackend`, P20 policy blocks, P23 human approval pause, and P24 provenance emission (P30)
+- `tests/test_universal_semantic_model.py` — Universal Software Contract Model extraction across 6 languages (Angular, React, Python, .NET, Java, Go) and cross-repo contract diffing (P29)
+- `tests/test_self_learning_library.py` — Corpus ingestion, P27 rule extraction, fixture/negative-control regression validation, HMAC human sign-off, and governance bypass blocks (P28)
+- `tests/test_pattern_mining.py` — Deterministic multi-repo AST & structural pattern mining and corpus diff rule discovery (P27)
+- `tests/test_container_sandbox.py` — Hardened Docker/Podman Stage A container sandbox args, availability probing, and host fallback (Execution Sandbox)
+- `tests/test_runtime_verification.py` — Runtime behavioral equivalence via ASGI `TestClient`, subprocess HTTP sandboxes, schema divergence detection, and `amstralift runtime` CLI (P26)
 - `tests/test_semantic_risk.py` — Semantic Risk Engine, Gate 6 risk quantification (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), P23 approval routing (`AUTO`/`REVIEW`/`BLOCK`), and `amstralift risk` CLI (P25)
 - `tests/test_provenance_envelope.py` — Signature-agnostic SLSA v1.0 / in-toto provenance envelopes, HMAC-SHA256 & Ed25519 signers, canonical JSON determinism, tamper detection (P24)
 - `tests/test_provenance_lineage.py` — File transformation lineage (`input_sha256` $\to$ rules $\to$ `output_sha256`), Gate 1–6 proofs, P23 HMAC decision linkage (P24)
@@ -520,11 +547,13 @@ AMstraLift is under active development by **Amal P S**. We are seeking developer
   - **P23 (Completed — v0.3.0)**: Human Approval Workflow (risk classification into `SAFE`/`REVIEW`/`BLOCK`, trigger analysis for API breaking changes, database migrations, multi-major jumps, persistent review queue, and HMAC-SHA256 reviewer decision attestation via `amstralift approve`).
   - **P24 (Completed — Unreleased)**: Supply-Chain Attestation & Provenance Graph (algorithm-agnostic in-toto Statement v1 & SLSA v1.0 provenance, HMAC-SHA256 & Ed25519 signers, transformation lineage with P23 decision linkage, forensic query engine, signed CycloneDX/SPDX SBOMs via `amstralift provenance`).
   - **P25 (Completed — Unreleased)**: Semantic Risk Engine (Gate 6 quantitative risk scoring `LOW`/`MEDIUM`/`HIGH`/`CRITICAL` feeding directly into P23 approvals via `amstralift risk assess`).
-  - **P26 (Coming next)**: Runtime Verification (proving behavioral equivalence in sandbox deployment with synthetic traffic).
-  - **P27 (Coming next)**: Pattern Mining Engine (unsupervised discovery of repeated legacy patterns across corporate fleets).
-  - **P28 (Coming next)**: Self-Learning Transformation Library (evidence corpus pattern extraction into trusted deterministic rules).
-  - **P29 (Coming next)**: Universal Semantic Model (ecosystem-independent AST contract representation).
-  - **P30 (Coming next)**: Autonomous Modernization Agent (deterministic verification authority directed by modernization reasoning).
+  - **P26 (Completed — Unreleased)**: Runtime Verification (synthetic traffic probing across live URLs, localhost sandboxes, or ASGI apps verifying status, JSON schema shape, canonical body equivalence, and latency drift via `amstralift runtime`).
+  - **Containerized Stage A Isolation (Completed — Unreleased)**: Hardened Docker/Podman `ContainerSandboxRunner` in `amstralift.execution` with `--cap-drop=ALL`, `no-new-privileges`, `--read-only`, PID/memory/CPU limits, and `--network=none` default.
+- **Generation 4 (`Unreleased` on `Dev`)**: Autonomous Intelligence & Self-Learning
+  - **P27 (Completed — Unreleased)**: Pattern Mining Engine (deterministic multi-repo AST and structural discovery across Python, Angular, React, and .NET producing `PENDING_HUMAN_REVIEW` `CandidateRule` proposals via `amstralift discover scan`).
+  - **P28 (Completed — Unreleased)**: Self-Learning Transformation Library (isolated `.amstralift/corpus/` ingestion, validation corpus regression gating, and mandatory HMAC human approval before promotion to trusted `TransformationNode` via `amstralift learn`).
+  - **P29 (Completed — Unreleased)**: Universal Semantic Model (ecosystem-independent software contract extraction & diff across Angular, React, Python, .NET, Java, and Go spanning 10 entity classes via `amstralift usm` / `amstralift semantic`).
+  - **P30 (Completed — Unreleased)**: Autonomous Modernization Agent (pluggable `ReasoningBackend` directing USM -> plan -> P18 conflicts -> P20 policy -> P19 execution -> Gates + P25 risk + P26 runtime -> P23 approval -> P24 signed provenance via `amstralift agent`).
 
 ---
 
