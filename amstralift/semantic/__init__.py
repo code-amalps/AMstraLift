@@ -1,8 +1,8 @@
 """Gate 6: Semantic & Contract Diff Engine for AMstraLift.
 
 Provides observable contract extraction, before/after snapshot diffing,
-and modernization contract evaluation across APIs, exported symbols,
-routes, and configuration keys.
+modernization contract evaluation across APIs, exported symbols, routes,
+and configuration keys, plus P25 Risk Quantification and P29 Universal Model.
 """
 
 from amstralift.semantic.engine import SemanticDiffEngine
@@ -29,6 +29,15 @@ from amstralift.semantic.risk_models import (
     SemanticRiskLevel,
     SemanticRiskReport,
 )
+from amstralift.semantic.universal import (
+    ContractEntityKind,
+    UniversalContractElement,
+    UniversalDiffItem,
+    UniversalEcosystem,
+    UniversalSemanticDiff,
+    UniversalSemanticExtractor,
+    UniversalSoftwareModel,
+)
 
 __all__ = [
     "AllowedContractRule",
@@ -36,6 +45,7 @@ __all__ = [
     "ConfigItem",
     "ConfigurationExtractor",
     "ContractChangeType",
+    "ContractEntityKind",
     "ExportedSymbolExtractor",
     "Gate6Result",
     "ModernizationContract",
@@ -51,4 +61,10 @@ __all__ = [
     "SemanticSeverity",
     "SemanticSnapshot",
     "SymbolItem",
+    "UniversalContractElement",
+    "UniversalDiffItem",
+    "UniversalEcosystem",
+    "UniversalSemanticDiff",
+    "UniversalSemanticExtractor",
+    "UniversalSoftwareModel",
 ]

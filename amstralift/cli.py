@@ -56,6 +56,8 @@ def suppress_console_for_gui() -> None:
             "provenance",
             "risk",
             "runtime",
+            "usm",
+            "semantic",
         }
         if any(a in cli_commands for a in args):
             return
@@ -3278,6 +3280,144 @@ def runtime_verify_cmd(
 
     if report.verdict in (RuntimeEquivalenceVerdict.DIVERGENT, RuntimeEquivalenceVerdict.ERROR):
         raise typer.Exit(code=1)
+
+
+usm_app = typer.Typer(
+    name="usm",
+    help="Universal Software Contract Model & Cross-Ecosystem Semantic Diff (P29).",
+    no_args_is_help=True,
+)
+app.add_typer(usm_app, name="usm")
+
+semantic_app = typer.Typer(
+    name="semantic",
+    help="Universal Semantic Model & Contract Introspection (P29).",
+    no_args_is_help=True,
+)
+app.add_typer(semantic_app, name="semantic")
+
+
+def _run_usm_extract(repo: Path, as_json: bool) -> None:
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.semantic import UniversalSemanticExtractor
+
+    if not repo.is_dir():
+        console.print(f"[bold red]✖ Error:[/bold red] Target directory does not exist: {repo.resolve()}")
+        raise typer.Exit(code=1)
+
+    model = UniversalSemanticExtractor.extract(repo)
+    if as_json:
+        typer.echo(model.model_dump_json(indent=2))
+        return
+
+    ecos = ", ".join(e.value for e in model.ecosystems_detected) or "unknown"
+    console.print(
+        Panel(
+            f"[bold]Repository:[/bold] [white]{repo.resolve().name}[/white]\n"
+            f"[bold]Ecosystems Detected:[/bold] [cyan]{ecos}[/cyan]\n"
+            f"[bold]Contract Elements:[/bold] [green]{len(model.elements)}[/green]\n"
+            f"[bold]Contract SHA-256:[/bold] [dim]{model.contract_sha256[:24]}...[/dim]",
+            title="Universal Software Contract Model (P29) — Engineered by Amal P S",
+            border_style="cyan",
+        )
+    )
+    if model.elements:
+        table = Table(
+            title="Extracted Contract Entities (Top 40)",
+            header_style="bold cyan",
+            border_style="dim",
+        )
+        table.add_column("Kind", style="magenta")
+        table.add_column("Ecosystem", style="cyan")
+        table.add_column("Canonical ID", style="white")
+        table.add_column("File", style="dim")
+        for el in model.elements[:40]:
+            table.add_row(el.entity_kind.value, el.ecosystem.value, el.canonical_id, el.file_path)
+        console.print(table)
+
+
+def _run_usm_diff(before: Path, after: Path, as_json: bool) -> None:
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.semantic import UniversalSemanticExtractor
+
+    if not before.is_dir() or not after.is_dir():
+        console.print("[bold red]✖ Error:[/bold red] Both --before and --after directories must exist.")
+        raise typer.Exit(code=1)
+
+    diff = UniversalSemanticExtractor.diff_repositories(before, after)
+    if as_json:
+        typer.echo(diff.model_dump_json(indent=2))
+        return
+
+    border = "green" if diff.equivalent else ("red" if diff.breaking_count > 0 else "yellow")
+    console.print(
+        Panel(
+            f"[bold]Equivalent:[/bold] {diff.equivalent}\n"
+            f"[bold]Total Changes:[/bold] {len(diff.items)} "
+            f"(Breaking: [red]{diff.breaking_count}[/red])\n"
+            f"[bold]Summary:[/bold] {diff.summary}",
+            title="Universal Semantic Diff (P29) — Engineered by Amal P S",
+            border_style=border,
+        )
+    )
+    if diff.items:
+        table = Table(header_style="bold cyan", border_style="dim")
+        table.add_column("Change", style="yellow")
+        table.add_column("Kind", style="magenta")
+        table.add_column("Canonical ID", style="white")
+        table.add_column("Breaking", style="red")
+        table.add_column("Details", style="dim")
+        for item in diff.items:
+            table.add_row(
+                item.change_type.upper(),
+                item.entity_kind.value,
+                item.canonical_id,
+                "YES" if item.breaking else "no",
+                item.details,
+            )
+        console.print(table)
+
+
+@usm_app.command("extract")
+def usm_extract_cmd(
+    repo: Annotated[Path, typer.Option("--repo", "-r", help="Target repository directory.")] = Path("."),
+    as_json: Annotated[bool, typer.Option("--json", help="Output UniversalSoftwareModel as JSON.")] = False,
+):
+    """Extract a Universal Software Contract Model (P29) from any supported repository."""
+    _run_usm_extract(repo, as_json)
+
+
+@semantic_app.command("model")
+def semantic_model_cmd(
+    repo: Annotated[Path, typer.Option("--repo", "-r", help="Target repository directory.")] = Path("."),
+    as_json: Annotated[bool, typer.Option("--json", help="Output UniversalSoftwareModel as JSON.")] = False,
+):
+    """Alias for 'amstralift usm extract' (P29)."""
+    _run_usm_extract(repo, as_json)
+
+
+@usm_app.command("diff")
+def usm_diff_cmd(
+    before: Annotated[Path, typer.Option("--before", "-b", help="Baseline repository directory.")],
+    after: Annotated[Path, typer.Option("--after", "-a", help="Target modernized repository directory.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Output UniversalSemanticDiff as JSON.")] = False,
+):
+    """Diff Universal Software Contract Models between before and after directories (P29)."""
+    _run_usm_diff(before, after, as_json)
+
+
+@semantic_app.command("diff")
+def semantic_diff_alias_cmd(
+    before: Annotated[Path, typer.Option("--before", "-b", help="Baseline repository directory.")],
+    after: Annotated[Path, typer.Option("--after", "-a", help="Target modernized repository directory.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Output UniversalSemanticDiff as JSON.")] = False,
+):
+    """Alias for 'amstralift usm diff' (P29)."""
+    _run_usm_diff(before, after, as_json)
 
 
 @app.command()
