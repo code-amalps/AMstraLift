@@ -133,7 +133,7 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
 ### Shipped in v0.3.0 (P21–P23)
 
 1. **Multi-Repository Modernization & Fleet Orchestration (`amstralift fleet scan` / `amstralift fleet graph` / `amstralift fleet plan`) (P21)**:
-   - Discovers multi-repository enterprise fleets, extracting cross-repo consumer-provider dependencies across Angular, React, .NET, and Python.
+   - Discovers multi-repository enterprise fleets, extracting cross-repo consumer-provider dependencies across Angular, React, Node.js/TS/Vue, Python, .NET, Java, Go, Rust, Ruby, and PHP.
    - Resolves directed inter-repo dependency graphs, validates DAG acyclicity, detects circular repo dependencies (`InterRepoCycleError`), and partitions modernization campaigns into parallelizable execution waves (shared libraries/providers first in Wave 1, followed by downstream consumer services).
    - Generates deterministic campaign plans with cross-repo dependency matrices and JSON/YAML export.
 2. **Modernization Campaign Engine (`amstralift campaign init` / `amstralift campaign run` / `amstralift campaign status` / `amstralift campaign report`) (P22)**:
@@ -158,10 +158,10 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
    - Executes synthetic traffic against live HTTP URLs, isolated localhost subprocesses, or ASGI apps (`TestClient`) verifying status codes, JSON payload schemas, canonical bodies, and latency drift (`EQUIVALENT`, `EQUIVALENT_WITH_DRIFT`, `DIVERGENT`).
    - Hardened opt-in Docker/Podman Stage A container wrapper enforcing `--cap-drop=ALL`, `no-new-privileges`, `--network=none`, `--read-only`, and CPU/memory/PID resource caps.
 7. **Deterministic Pattern Mining & Self-Learning Rule Library (`amstralift discover` / `amstralift learn`) (P27–P28)**:
-   - Mines recurring legacy patterns across Python AST and Angular/React/.NET repositories and isolated `.amstralift/corpus/` bundles (`PENDING_HUMAN_REVIEW`, zero LLM dependencies).
+   - Mines recurring legacy patterns across Python AST, Angular, React, .NET, Go, Java, Rust, Node.js/Vue, Ruby, and PHP repositories plus isolated `.amstralift/corpus/` bundles (`PENDING_HUMAN_REVIEW`, zero LLM dependencies).
    - Validates candidates against regression and negative-control fixtures (`ValidationFixture`) and enforces cryptographic HMAC-SHA256 human sign-off (`GovernanceViolationError` blocks automated promotion) before generating trusted `TransformationNode` rules.
 8. **Universal Semantic Model (`amstralift usm`) & Autonomous Modernization Agent (`amstralift agent`) (P29–P30)**:
-   - Extracts and diffs ecosystem-independent contracts (`service`, `api`, `route`, `symbol`, `dependency`, `configuration`, `database`, `event`, `queue`, `auth_boundary`) across Angular, React, Python, .NET, Java, and Go.
+   - Extracts and diffs ecosystem-independent contracts (`service`, `api`, `route`, `symbol`, `dependency`, `configuration`, `database`, `event`, `queue`, `auth_boundary`) across 10 ecosystems (Angular, React, Node.js/TS/Vue, Python, .NET, Java, Go, Rust, Ruby, and PHP).
    - Orchestrates the complete deterministic pipeline (USM -> Plan -> P18 Conflicts -> P20 Policy -> P19 Checkpointed Execution -> Gates + P25 Risk + P26 Runtime -> P23 Human Approval Gate -> P24 Provenance) via pluggable `ReasoningBackend`.
 
 
@@ -300,7 +300,7 @@ Every upgrade must survive 6 sequential gates in an isolated workspace before AM
 | Component | For Standalone Binary (`amstralift.exe`) | For Python Package / Source |
 | :--- | :--- | :--- |
 | **AMstraLift Runtime** | **None** (Self-contained, includes Python & GUI) | Python 3.11+ and `uv` or `pip` |
-| **Target Project Tooling** | Requires the CLI for your target repo (e.g., `node`/`npm` for Angular/React, `dotnet` for .NET, `python` for Python) | Requires the CLI for your target repo |
+| **Target Project Tooling** | Requires the CLI/runtime for your target repo (e.g., `node`/`npm`, `dotnet`, `python`, `go`, `mvn`/`gradle`, `cargo`, `bundle`, or `php`/`composer`) | Requires the CLI/runtime for your target repo |
 
 ---
 
@@ -322,7 +322,7 @@ cd AMstraLift
 # 2. Install dependencies with uv (or pip)
 uv sync --group dev
 
-# 3. (Optional) Scaffold an Angular/React/.NET/Python starter repository
+# 3. (Optional) Scaffold a starter repository (angular, react, dotnet, python, go, java, rust, nodejs, ruby, php)
 uv run amstralift init --repo ./my-starter --ecosystem angular
 
 # 4. Test on a repository in SAFE PREVIEW MODE (zero files modified)
@@ -488,14 +488,14 @@ uv run pytest
 ```
 
 ```text
-======================= 540 passed =======================
+======================= 540 tests (see CI & local test suite summary below) =======================
 ```
 
 Key test suites included in the repository:
 - `tests/test_expanded_adapters.py` — Go, Java (Maven/Gradle), Rust (Cargo), Node.js/TS/Vue, Ruby, and PHP adapters, OSV/dep graphs, Monorepo/Fleet scanning, Docker updates, and scaffolding
 - `tests/test_expanded_intelligence.py` — P16 Graph, P17 Planner, P27 Pattern Mining, P29 Universal Semantic Model, and P30 Agent across Go, Java, Rust, Node.js, Ruby, and PHP
 - `tests/test_autonomous_agent.py` — Autonomous Modernization Agent orchestration, custom `ReasoningBackend`, P20 policy blocks, P23 human approval pause, and P24 provenance emission (P30)
-- `tests/test_universal_semantic_model.py` — Universal Software Contract Model extraction across 6 languages (Angular, React, Python, .NET, Java, Go) and cross-repo contract diffing (P29)
+- `tests/test_universal_semantic_model.py` — Universal Software Contract Model extraction across ecosystems (Angular, React, Node.js, Python, .NET, Java, Go, Rust, Ruby, PHP) and cross-repo contract diffing (P29)
 - `tests/test_self_learning_library.py` — Corpus ingestion, P27 rule extraction, fixture/negative-control regression validation, HMAC human sign-off, and governance bypass blocks (P28)
 - `tests/test_pattern_mining.py` — Deterministic multi-repo AST & structural pattern mining and corpus diff rule discovery (P27)
 - `tests/test_container_sandbox.py` — Hardened Docker/Podman Stage A container sandbox args, availability probing, and host fallback (Execution Sandbox)
@@ -568,9 +568,9 @@ AMstraLift is under active development by **Amal P S**. We are seeking developer
   - **P26 (Completed — v0.4.0)**: Runtime Verification (synthetic traffic probing across live URLs, localhost sandboxes, or ASGI apps verifying status, JSON schema shape, canonical body equivalence, and latency drift via `amstralift runtime`).
   - **Containerized Stage A Isolation (Completed — v0.4.0)**: Hardened Docker/Podman `ContainerSandboxRunner` in `amstralift.execution` with `--cap-drop=ALL`, `no-new-privileges`, `--read-only`, PID/memory/CPU limits, and `--network=none` default.
 - **Generation 4 (Completed — v0.4.0)**: Autonomous Intelligence & Self-Learning
-  - **P27 (Completed — v0.4.0)**: Pattern Mining Engine (deterministic multi-repo AST and structural discovery across Python, Angular, React, and .NET producing `PENDING_HUMAN_REVIEW` `CandidateRule` proposals via `amstralift discover scan`).
+  - **P27 (Completed — v0.4.0 / Expanded on Dev)**: Pattern Mining Engine (deterministic multi-repo AST and structural discovery across Python, Angular, React, .NET, Go, Java, Rust, Node.js/Vue, Ruby, and PHP producing `PENDING_HUMAN_REVIEW` `CandidateRule` proposals via `amstralift discover scan`).
   - **P28 (Completed — v0.4.0)**: Self-Learning Transformation Library (isolated `.amstralift/corpus/` ingestion, validation corpus regression gating, and mandatory HMAC human approval before promotion to trusted `TransformationNode` via `amstralift learn`).
-  - **P29 (Completed — v0.4.0)**: Universal Semantic Model (ecosystem-independent software contract extraction & diff across Angular, React, Python, .NET, Java, and Go spanning 10 entity classes via `amstralift usm` / `amstralift semantic`).
+  - **P29 (Completed — v0.4.0 / Expanded on Dev)**: Universal Semantic Model (ecosystem-independent software contract extraction & diff across Angular, React, Node.js/TS/Vue, Python, .NET, Java, Go, Rust, Ruby, and PHP spanning 10 entity classes via `amstralift usm` / `amstralift semantic`).
   - **P30 (Completed — v0.4.0)**: Autonomous Modernization Agent (pluggable `ReasoningBackend` directing USM -> plan -> P18 conflicts -> P20 policy -> P19 execution -> Gates + P25 risk + P26 runtime -> P23 approval -> P24 signed provenance via `amstralift agent`).
 
 ---
