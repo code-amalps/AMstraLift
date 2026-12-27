@@ -60,6 +60,7 @@ def suppress_console_for_gui() -> None:
             "semantic",
             "discover",
             "learn",
+            "agent",
         }
         if any(a in cli_commands for a in args):
             return
@@ -3685,6 +3686,135 @@ def learn_list_cmd(
             "YES" if r.trusted else "no",
         )
     console.print(table)
+
+
+agent_app = typer.Typer(
+    name="agent",
+    help="Autonomous Modernization Agent & End-to-End Orchestration (P30).",
+    no_args_is_help=True,
+)
+app.add_typer(agent_app, name="agent")
+
+
+def _execute_agent_cli(
+    repo: Path,
+    *,
+    ecosystem: Optional[str],
+    target_major: Optional[int],
+    dry_run: bool,
+    allow_high_risk: bool,
+    policy_path: Optional[Path],
+    provenance_out: Optional[Path],
+    provenance_key: Optional[str],
+    as_json: bool,
+) -> None:
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.agent import AgentGoalSpec, AgentRunOutcome, AutonomousModernizationAgent
+
+    if not repo.is_dir():
+        console.print(f"[bold red]✖ Error:[/bold red] Target repository directory does not exist: {repo.resolve()}")
+        raise typer.Exit(code=1)
+
+    goal = AgentGoalSpec(
+        ecosystem=ecosystem,
+        target_major=target_major,
+        dry_run=dry_run,
+        allow_high_risk=allow_high_risk,
+        policy_path=str(policy_path) if policy_path else None,
+        provenance_output_path=str(provenance_out) if provenance_out else None,
+        provenance_key=provenance_key,
+    )
+    report = AutonomousModernizationAgent().run(repo, goal)
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+    else:
+        colors = {
+            AgentRunOutcome.COMPLETED: "green",
+            AgentRunOutcome.AWAITING_HUMAN_APPROVAL: "yellow",
+            AgentRunOutcome.BLOCKED_BY_POLICY: "red",
+            AgentRunOutcome.BLOCKED_BY_CONFLICT: "red",
+            AgentRunOutcome.FAILED_VERIFICATION: "red",
+        }
+        col = colors.get(report.outcome, "white")
+        console.print(
+            Panel(
+                f"[bold]Outcome:[/bold] [{col}]{report.outcome.value.upper()}[/{col}]\n"
+                f"[bold]Plan ID:[/bold] {report.plan_id or '-'}\n"
+                f"[bold]Semantic Risk:[/bold] {report.semantic_risk_level or '-'} "
+                f"(score={report.semantic_risk_score if report.semantic_risk_score is not None else '-'})\n"
+                f"[bold]Approval:[/bold] {report.approval_status or '-'} ({report.approval_request_id or '-'})\n"
+                f"[bold]Provenance SHA-256:[/bold] {report.provenance_sha256[:20] + '...' if report.provenance_sha256 else '-'}\n"
+                f"[bold]Summary:[/bold] {report.summary}",
+                title="Autonomous Modernization Agent (P30) — Engineered by Amal P S",
+                border_style=col,
+            )
+        )
+        table = Table(header_style="bold cyan", border_style="dim")
+        table.add_column("Stage", style="magenta")
+        table.add_column("Status", style="cyan")
+        table.add_column("Summary", style="white")
+        for st in report.steps:
+            table.add_row(st.stage.value, st.status.upper(), st.summary)
+        console.print(table)
+
+    if report.outcome in (
+        AgentRunOutcome.BLOCKED_BY_CONFLICT,
+        AgentRunOutcome.BLOCKED_BY_POLICY,
+        AgentRunOutcome.FAILED_VERIFICATION,
+    ):
+        raise typer.Exit(code=1)
+
+
+@agent_app.command("plan")
+def agent_plan_cmd(
+    repo: Annotated[Path, typer.Option("--repo", "-r", help="Target repository directory.")] = Path("."),
+    ecosystem: Annotated[Optional[str], typer.Option("--ecosystem", "-e", help="Override ecosystem.")] = None,
+    target_major: Annotated[Optional[int], typer.Option("--target-major", help="Target major version.")] = None,
+    allow_high_risk: Annotated[bool, typer.Option("--allow-high-risk", help="Permit high-risk transforms in plan.")] = False,
+    policy_path: Annotated[Optional[Path], typer.Option("--policy", help="Explicit P20 policy YAML path.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Output AgentRunReport as raw JSON.")] = False,
+):
+    """Dry-run the P30 Autonomous Modernization Agent end-to-end without mutating files."""
+    _execute_agent_cli(
+        repo,
+        ecosystem=ecosystem,
+        target_major=target_major,
+        dry_run=True,
+        allow_high_risk=allow_high_risk,
+        policy_path=policy_path,
+        provenance_out=None,
+        provenance_key=None,
+        as_json=as_json,
+    )
+
+
+@agent_app.command("run")
+def agent_run_cmd(
+    repo: Annotated[Path, typer.Option("--repo", "-r", help="Target repository directory.")] = Path("."),
+    ecosystem: Annotated[Optional[str], typer.Option("--ecosystem", "-e", help="Override ecosystem.")] = None,
+    target_major: Annotated[Optional[int], typer.Option("--target-major", help="Target major version.")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--apply", help="Simulate execution safely by default.")] = True,
+    allow_high_risk: Annotated[bool, typer.Option("--allow-high-risk", help="Permit high-risk transforms.")] = False,
+    policy_path: Annotated[Optional[Path], typer.Option("--policy", help="Explicit P20 policy YAML path.")] = None,
+    provenance_out: Annotated[Optional[Path], typer.Option("--provenance-out", help="Path to write signed provenance JSON.")] = None,
+    provenance_key: Annotated[Optional[str], typer.Option("--key", help="Signing secret or key path for P24 attestation.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Output AgentRunReport as raw JSON.")] = False,
+):
+    """Execute the full P30 Autonomous Modernization Agent loop with P23/P24 governance."""
+    _execute_agent_cli(
+        repo,
+        ecosystem=ecosystem,
+        target_major=target_major,
+        dry_run=dry_run,
+        allow_high_risk=allow_high_risk,
+        policy_path=policy_path,
+        provenance_out=provenance_out,
+        provenance_key=provenance_key,
+        as_json=as_json,
+    )
 
 
 @app.command()
