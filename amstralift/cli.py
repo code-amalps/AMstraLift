@@ -58,6 +58,7 @@ def suppress_console_for_gui() -> None:
             "runtime",
             "usm",
             "semantic",
+            "discover",
         }
         if any(a in cli_commands for a in args):
             return
@@ -3418,6 +3419,83 @@ def semantic_diff_alias_cmd(
 ):
     """Alias for 'amstralift usm diff' (P29)."""
     _run_usm_diff(before, after, as_json)
+
+
+discover_app = typer.Typer(
+    name="discover",
+    help="Pattern Mining & Deterministic Candidate Rule Discovery (P27).",
+    no_args_is_help=True,
+)
+app.add_typer(discover_app, name="discover")
+
+
+@discover_app.command("scan")
+def discover_scan_cmd(
+    repos: Annotated[
+        list[Path],
+        typer.Option("--repo", "-r", help="Repository directory to scan (repeatable for multi-repo mining)."),
+    ],
+    min_occurrences: Annotated[
+        int,
+        typer.Option("--min-occurrences", help="Minimum occurrences required to emit a finding."),
+    ] = 1,
+    min_repos: Annotated[
+        int,
+        typer.Option("--min-repos", help="Minimum repository breadth required."),
+    ] = 1,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output PatternMiningReport as raw JSON."),
+    ] = False,
+):
+    """Scan one or more repositories for recurring modernization patterns and propose CandidateRules (P27)."""
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.discovery import PatternMiningEngine
+
+    try:
+        report = PatternMiningEngine.mine_repositories(
+            list(repos),
+            min_occurrences=min_occurrences,
+            min_repos=min_repos,
+        )
+    except Exception as exc:
+        console.print(f"[bold red]✖ Pattern mining failed:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+        return
+
+    console.print(
+        Panel(
+            f"[bold]Repositories Scanned:[/bold] {len(report.scanned_repos)}\n"
+            f"[bold]Patterns Found:[/bold] [cyan]{len(report.mined_patterns)}[/cyan]\n"
+            f"[bold]Candidate Rules Proposed (PENDING_HUMAN_REVIEW):[/bold] "
+            f"[yellow]{len(report.candidate_rules)}[/yellow]",
+            title="Pattern Mining & Rule Discovery Report (P27) — Engineered by Amal P S",
+            border_style="cyan",
+        )
+    )
+    if report.candidate_rules:
+        table = Table(header_style="bold cyan", border_style="dim")
+        table.add_column("Rule ID", style="white")
+        table.add_column("Ecosystem", style="magenta")
+        table.add_column("Occurrences", style="cyan")
+        table.add_column("Repos", style="cyan")
+        table.add_column("Confidence", style="green")
+        table.add_column("Status", style="yellow")
+        for cand in report.candidate_rules:
+            table.add_row(
+                cand.rule_id,
+                cand.ecosystem,
+                str(cand.occurrences),
+                str(cand.repo_breadth),
+                f"{cand.confidence_score:.2f}",
+                cand.status.value,
+            )
+        console.print(table)
 
 
 @app.command()
