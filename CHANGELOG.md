@@ -5,7 +5,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.4.0] - 2026-12-27
 
 ### Added
 - **P24 — Supply-Chain Attestation & Provenance Graph (`amstralift.provenance`)**:

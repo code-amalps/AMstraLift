@@ -11,7 +11,7 @@
 [![Platform](https://img.shields.io/badge/CLI_Platform-Windows_%7C_Linux_%7C_macOS-lightgrey.svg)]()
 [![Binary](https://img.shields.io/badge/Standalone_EXE-Windows_x64-blue.svg)](https://github.com/code-amalps/AMstraLift/releases)
 [![Tests](https://github.com/code-amalps/AMstraLift/actions/workflows/tests.yml/badge.svg?branch=Dev)](https://github.com/code-amalps/AMstraLift/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/badge/Release-v0.3.0-informational.svg)](https://github.com/code-amalps/AMstraLift/releases)
+[![Release](https://img.shields.io/badge/Release-v0.4.0-informational.svg)](https://github.com/code-amalps/AMstraLift/releases)
 [![Author](https://img.shields.io/badge/Author-Amal%20P%20S-black.svg)](https://github.com/code-amalps)
 
 ---
@@ -113,17 +113,18 @@ Repository Inspection ──► Dependency DAG (P16) ──► Modernization Pla
 
 ---
 
-## Generation 3: Enterprise Scale & Fleet Modernization (v0.3.0 + Unreleased)
+## Generation 3 & 4: Enterprise Scale, Verification & Autonomous Intelligence (v0.3.0 – v0.4.0)
 
-AMstraLift Generation 3 (`v0.3.0`) ships **P21–P23**, with **P24** and **P25** implemented on `Dev` (`Unreleased`, pre-`v0.4.0`) to complete organization-wide enterprise fleets, coordinated campaigns, risk-based human approvals, SLSA/in-toto supply-chain provenance, and quantified Gate 6 semantic risk scoring:
+AMstraLift **v0.4.0** unifies Generation 3 enterprise governance (**P21–P26** + hardened Stage A container isolation) with Generation 4 self-learning & safety-bounded autonomous execution (**P27–P30**):
 
 ```text
 Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (P22)
                                                          │
 ┌────────────────────────────────────────────────────────┴─────────────────────────────┐
-│ Semantic Risk Engine (P25)     ──> Gate 6 LOW / MEDIUM / HIGH / CRITICAL Scoring     │
-│ Human Approval Workflow (P23)  ──> SAFE / REVIEW / BLOCK with HMAC Decision Sign-off │
-│ Supply-Chain Provenance (P24)  ──> SLSA v1.0 & in-toto Signed Lineage + SBOMs        │
+│ Universal Semantic Model (P29) ──> 6-Ecosystem Contract Extraction & Diff           │
+│ Pattern Mining & Learning (P27/P28) ──> Human-Signed Candidate -> Trusted Rule Promotion │
+│ Autonomous Agent (P30) ──> Deterministic Policy (P20) + Risk (P25) + Runtime (P26)   │
+│ Human Approval (P23) & Provenance (P24) ──> SLSA v1.0 / in-toto + Signed SBOMs       │
 └────────────────────────────────────────────────────────┬─────────────────────────────┘
                                                          ▼
                                             Attested Enterprise Fleet
@@ -144,7 +145,7 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
    - Evaluates triggers including API breaking contract changes (Gate 6 route/symbol removal), database migration mutations, multi-major version jumps, and enterprise policy flags.
    - Maintains a persistent review queue in `.amstralift/approvals/` and cryptographically seals human review sign-offs with HMAC-SHA256 decision attestation signatures.
 
-### Implemented on Dev (Unreleased — P24 & P25)
+### Shipped in v0.4.0 (P24–P30 & Containerized Stage A)
 
 4. **Supply-Chain Attestation & Provenance Graph (`amstralift provenance`) (P24)**:
    - Algorithm-agnostic in-toto Statement v1 + SLSA v1.0 provenance envelopes supporting both `HMAC-SHA256` (`AMSTRALIFT_HMAC_SECRET`) and asymmetric `Ed25519` (`amstralift[ed25519]` optional `cryptography` extra) with deterministic canonical JSON serialization.
@@ -153,6 +154,15 @@ Fleet Discovery (P21) ──► Cross-Repo DAG Waves ──► Campaign Engine (
 5. **Semantic Risk Engine (`amstralift risk assess`) (P25)**:
    - Evolves Gate 6 from binary pass/fail into quantified risk classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) across helper/method additions, internal config shifts, API response shape changes, removed API routes, and DB schema migrations.
    - Automatically feeds quantified risk assessments into P23 approvals (`CRITICAL` $\to$ `BLOCK`, `HIGH`/`MEDIUM` $\to$ `REVIEW`, `LOW` $\to$ `AUTO`).
+6. **Runtime Verification (`amstralift runtime`) & Containerized Stage A (`amstralift.execution.ContainerSandboxRunner`) (P26)**:
+   - Executes synthetic traffic against live HTTP URLs, isolated localhost subprocesses, or ASGI apps (`TestClient`) verifying status codes, JSON payload schemas, canonical bodies, and latency drift (`EQUIVALENT`, `EQUIVALENT_WITH_DRIFT`, `DIVERGENT`).
+   - Hardened opt-in Docker/Podman Stage A container wrapper enforcing `--cap-drop=ALL`, `no-new-privileges`, `--network=none`, `--read-only`, and CPU/memory/PID resource caps.
+7. **Deterministic Pattern Mining & Self-Learning Rule Library (`amstralift discover` / `amstralift learn`) (P27–P28)**:
+   - Mines recurring legacy patterns across Python AST and Angular/React/.NET repositories and isolated `.amstralift/corpus/` bundles (`PENDING_HUMAN_REVIEW`, zero LLM dependencies).
+   - Validates candidates against regression and negative-control fixtures (`ValidationFixture`) and enforces cryptographic HMAC-SHA256 human sign-off (`GovernanceViolationError` blocks automated promotion) before generating trusted `TransformationNode` rules.
+8. **Universal Semantic Model (`amstralift usm`) & Autonomous Modernization Agent (`amstralift agent`) (P29–P30)**:
+   - Extracts and diffs ecosystem-independent contracts (`service`, `api`, `route`, `symbol`, `dependency`, `configuration`, `database`, `event`, `queue`, `auth_boundary`) across Angular, React, Python, .NET, Java, and Go.
+   - Orchestrates the complete deterministic pipeline (USM -> Plan -> P18 Conflicts -> P20 Policy -> P19 Checkpointed Execution -> Gates + P25 Risk + P26 Runtime -> P23 Human Approval Gate -> P24 Provenance) via pluggable `ReasoningBackend`.
 
 
 ---
@@ -355,34 +365,34 @@ uv run amstralift approve list --status pending
 uv run amstralift approve show <request-id>
 uv run amstralift approve accept <request-id> --reviewer "Lead Architect <lead@corp.com>" --rationale "Staging verified"
 
-# 16. Generate, Verify, Query, and Export Supply-Chain Provenance & Signed SBOMs (P24 — Unreleased)
+# 16. Generate, Verify, Query, and Export Supply-Chain Provenance & Signed SBOMs (P24)
 uv run amstralift provenance generate --repo ./my-project --signer hmac
 uv run amstralift provenance generate --repo ./my-project --signer ed25519 --key ./ed25519_priv.pem
 uv run amstralift provenance verify --repo ./my-project --key ./ed25519_pub.pem
 uv run amstralift provenance query src/app/user.component.ts --repo ./my-project
 uv run amstralift provenance export --repo ./my-project --format cyclonedx --out sbom.cdx.json
 
-# 17. Assess Semantic Risk Quantification for Gate 6 Changes (P25 — Unreleased)
+# 17. Assess Semantic Risk Quantification for Gate 6 Changes (P25)
 uv run amstralift risk assess --repo ./my-project
 
-# 18. Verify Runtime Behavioral Equivalence Under Synthetic Workloads (P26 — Unreleased)
+# 18. Verify Runtime Behavioral Equivalence Under Synthetic Workloads (P26)
 uv run amstralift runtime probes --repo ./my-project
 uv run amstralift runtime verify --before-url http://127.0.0.1:8001 --after-url http://127.0.0.1:8002 --health-path /health
 
-# 19. Mine Multi-Repository Modernization Patterns Deterministically (P27 — Unreleased)
+# 19. Mine Multi-Repository Modernization Patterns Deterministically (P27)
 uv run amstralift discover scan --repo ./svc-a --repo ./svc-b
 
-# 20. Self-Learning Transformation Library with Human Approval Gate (P28 — Unreleased)
+# 20. Self-Learning Transformation Library with Human Approval Gate (P28)
 uv run amstralift learn ingest --bundle ./bundle.json --directory .
 uv run amstralift learn extract --directory .
 uv run amstralift learn validate <rule-id> --fixtures ./fixtures.json
 uv run amstralift learn approve <rule-id> --approver "Lead Architect"
 
-# 21. Extract & Diff Universal Software Contract Models Across 6 Ecosystems (P29 — Unreleased)
+# 21. Extract & Diff Universal Software Contract Models Across 6 Ecosystems (P29)
 uv run amstralift usm extract --repo ./my-project
 uv run amstralift usm diff --before ./v1-repo --after ./v2-repo
 
-# 22. Run the Safety-Bounded Autonomous Modernization Agent Pipeline (P30 — Unreleased)
+# 22. Run the Safety-Bounded Autonomous Modernization Agent Pipeline (P30)
 uv run amstralift agent plan --repo ./my-project
 uv run amstralift agent run --repo ./my-project --dry-run
 
@@ -541,19 +551,19 @@ AMstraLift is under active development by **Amal P S**. We are seeking developer
   - **P18 (Completed)**: Pre-execution Cross-Transformation Conflict Detection (detects and resolves file, symbol, and config collisions before modifying files via `amstralift conflicts`).
   - **P19 (Completed)**: Resumable / Checkpointed Modernization (persistent phase checkpointing with SHA-256 evidence integrity and instant recovery via `amstralift resume` and `amstralift checkpoints`).
   - **P20 (Completed)**: Policy-as-Code (declarative enterprise rules for major jump limits, AST risk tolerance, CVE blocking, and API symbol protection via `amstralift policy check` and `amstralift policy init`).
-- **Generation 3 (`v0.3.0` + `Unreleased` on `Dev`)**: Enterprise Scale
+- **Generation 3 (Completed — v0.3.0 / v0.4.0)**: Enterprise Scale
   - **P21 (Completed — v0.3.0)**: Multi-Repository Modernization (cross-repo dependency graphs, provider/consumer detection, topological waves, cycle validation via `amstralift fleet`).
   - **P22 (Completed — v0.3.0)**: Modernization Campaign Engine (organization-wide upgrade campaigns, executive dashboard KPIs, CVE/EOL reduction tracking, engineering hours saved, Markdown report generation via `amstralift campaign`).
   - **P23 (Completed — v0.3.0)**: Human Approval Workflow (risk classification into `SAFE`/`REVIEW`/`BLOCK`, trigger analysis for API breaking changes, database migrations, multi-major jumps, persistent review queue, and HMAC-SHA256 reviewer decision attestation via `amstralift approve`).
-  - **P24 (Completed — Unreleased)**: Supply-Chain Attestation & Provenance Graph (algorithm-agnostic in-toto Statement v1 & SLSA v1.0 provenance, HMAC-SHA256 & Ed25519 signers, transformation lineage with P23 decision linkage, forensic query engine, signed CycloneDX/SPDX SBOMs via `amstralift provenance`).
-  - **P25 (Completed — Unreleased)**: Semantic Risk Engine (Gate 6 quantitative risk scoring `LOW`/`MEDIUM`/`HIGH`/`CRITICAL` feeding directly into P23 approvals via `amstralift risk assess`).
-  - **P26 (Completed — Unreleased)**: Runtime Verification (synthetic traffic probing across live URLs, localhost sandboxes, or ASGI apps verifying status, JSON schema shape, canonical body equivalence, and latency drift via `amstralift runtime`).
-  - **Containerized Stage A Isolation (Completed — Unreleased)**: Hardened Docker/Podman `ContainerSandboxRunner` in `amstralift.execution` with `--cap-drop=ALL`, `no-new-privileges`, `--read-only`, PID/memory/CPU limits, and `--network=none` default.
-- **Generation 4 (`Unreleased` on `Dev`)**: Autonomous Intelligence & Self-Learning
-  - **P27 (Completed — Unreleased)**: Pattern Mining Engine (deterministic multi-repo AST and structural discovery across Python, Angular, React, and .NET producing `PENDING_HUMAN_REVIEW` `CandidateRule` proposals via `amstralift discover scan`).
-  - **P28 (Completed — Unreleased)**: Self-Learning Transformation Library (isolated `.amstralift/corpus/` ingestion, validation corpus regression gating, and mandatory HMAC human approval before promotion to trusted `TransformationNode` via `amstralift learn`).
-  - **P29 (Completed — Unreleased)**: Universal Semantic Model (ecosystem-independent software contract extraction & diff across Angular, React, Python, .NET, Java, and Go spanning 10 entity classes via `amstralift usm` / `amstralift semantic`).
-  - **P30 (Completed — Unreleased)**: Autonomous Modernization Agent (pluggable `ReasoningBackend` directing USM -> plan -> P18 conflicts -> P20 policy -> P19 execution -> Gates + P25 risk + P26 runtime -> P23 approval -> P24 signed provenance via `amstralift agent`).
+  - **P24 (Completed — v0.4.0)**: Supply-Chain Attestation & Provenance Graph (algorithm-agnostic in-toto Statement v1 & SLSA v1.0 provenance, HMAC-SHA256 & Ed25519 signers, transformation lineage with P23 decision linkage, forensic query engine, signed CycloneDX/SPDX SBOMs via `amstralift provenance`).
+  - **P25 (Completed — v0.4.0)**: Semantic Risk Engine (Gate 6 quantitative risk scoring `LOW`/`MEDIUM`/`HIGH`/`CRITICAL` feeding directly into P23 approvals via `amstralift risk assess`).
+  - **P26 (Completed — v0.4.0)**: Runtime Verification (synthetic traffic probing across live URLs, localhost sandboxes, or ASGI apps verifying status, JSON schema shape, canonical body equivalence, and latency drift via `amstralift runtime`).
+  - **Containerized Stage A Isolation (Completed — v0.4.0)**: Hardened Docker/Podman `ContainerSandboxRunner` in `amstralift.execution` with `--cap-drop=ALL`, `no-new-privileges`, `--read-only`, PID/memory/CPU limits, and `--network=none` default.
+- **Generation 4 (Completed — v0.4.0)**: Autonomous Intelligence & Self-Learning
+  - **P27 (Completed — v0.4.0)**: Pattern Mining Engine (deterministic multi-repo AST and structural discovery across Python, Angular, React, and .NET producing `PENDING_HUMAN_REVIEW` `CandidateRule` proposals via `amstralift discover scan`).
+  - **P28 (Completed — v0.4.0)**: Self-Learning Transformation Library (isolated `.amstralift/corpus/` ingestion, validation corpus regression gating, and mandatory HMAC human approval before promotion to trusted `TransformationNode` via `amstralift learn`).
+  - **P29 (Completed — v0.4.0)**: Universal Semantic Model (ecosystem-independent software contract extraction & diff across Angular, React, Python, .NET, Java, and Go spanning 10 entity classes via `amstralift usm` / `amstralift semantic`).
+  - **P30 (Completed — v0.4.0)**: Autonomous Modernization Agent (pluggable `ReasoningBackend` directing USM -> plan -> P18 conflicts -> P20 policy -> P19 execution -> Gates + P25 risk + P26 runtime -> P23 approval -> P24 signed provenance via `amstralift agent`).
 
 ---
 

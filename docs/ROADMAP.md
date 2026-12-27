@@ -275,20 +275,20 @@ ALLOW / REVIEW / BLOCK
 
 ## Generation 3 — Enterprise Scale
 
-### Generation 3 Priority Order (IN PROGRESS — v0.3.0)
+### Generation 3 & 4 Priority Order (COMPLETED — v0.3.0 / v0.4.0)
 
 | Priority | Capability | Status |
 |---|---|---|
 | **P21** | Multi-Repository Modernization | ✅ **Completed** (v0.3.0) |
 | **P22** | Modernization Campaign Engine | ✅ **Completed** (v0.3.0) |
 | **P23** | Human Approval Workflow | ✅ **Completed** (v0.3.0) |
-| **P24** | Supply-Chain Attestation & Provenance Graph | ✅ **Completed** (Unreleased) |
-| **P25** | Semantic Risk Engine | ✅ **Completed** (Unreleased) |
-| **P26** | Runtime Verification | ⏳ Planned |
-| **P27** | Pattern Mining Engine | ⏳ Planned |
-| **P28** | Self-Learning Transformation Library | ⏳ Planned |
-| **P29** | Universal Semantic Model | ⏳ Planned |
-| **P30** | Autonomous Modernization Agent | ⏳ Planned |
+| **P24** | Supply-Chain Attestation & Provenance Graph | ✅ **Completed** (v0.4.0) |
+| **P25** | Semantic Risk Engine | ✅ **Completed** (v0.4.0) |
+| **P26** | Runtime Verification (+ Container Sandbox) | ✅ **Completed** (v0.4.0) |
+| **P27** | Pattern Mining Engine | ✅ **Completed** (v0.4.0) |
+| **P28** | Self-Learning Transformation Library | ✅ **Completed** (v0.4.0) |
+| **P29** | Universal Semantic Model | ✅ **Completed** (v0.4.0) |
+| **P30** | Autonomous Modernization Agent | ✅ **Completed** (v0.4.0) |
 
 ---
 
@@ -403,7 +403,7 @@ Risk Classification
 
 ---
 
-### P24 — Supply-Chain Attestation & Provenance Graph ✅ (Unreleased)
+### P24 — Supply-Chain Attestation & Provenance Graph ✅ (v0.4.0)
 
 > **Implemented (`amstralift.provenance`) — From HMAC attestation → SLSA v1.0 & in-toto-style provenance graph**
 
@@ -481,7 +481,7 @@ Integrity Status:      CRYPTOGRAPHICALLY VERIFIED & UNTAMPERED
 
 ---
 
-### P25 — Semantic Risk Engine ✅ (Unreleased)
+### P25 — Semantic Risk Engine ✅ (v0.4.0)
 
 > **Implemented (`amstralift.semantic.risk_engine`) — Gate 6 evolves from pass/fail → risk quantification**
 
@@ -506,7 +506,7 @@ LOW / MEDIUM / HIGH / CRITICAL
 
 ---
 
-### P26 — Runtime Verification ✅ (Unreleased)
+### P26 — Runtime Verification ✅ (v0.4.0)
 
 > **Implemented (`amstralift.runtime`) — Prove behavioral equivalence under synthetic workloads (`amstralift runtime verify` / `amstralift runtime probes`), alongside hardened Stage A Docker/Podman isolation (`amstralift.execution.ContainerSandboxRunner`)**
 
@@ -544,7 +544,7 @@ Verdict: EQUIVALENT ✓
 
 ## Generation 4 — Futuristic
 
-### P27 — AI-Assisted Rule Discovery ✅ (Unreleased)
+### P27 — AI-Assisted Rule Discovery ✅ (v0.4.0)
 
 > **Implemented (`amstralift.discovery`) — Deterministic AST & structural multi-repo pattern mining and corpus diff rule synthesis (`amstralift discover scan`), zero LLM SDK dependencies, strictly emitting `PENDING_HUMAN_REVIEW` `CandidateRule` proposals**
 
@@ -568,7 +568,7 @@ Deterministic rule (trusted)
 
 ---
 
-### P28 — Self-Learning Transformation Library ✅ (Unreleased)
+### P28 — Self-Learning Transformation Library ✅ (v0.4.0)
 
 > **Implemented (`amstralift.learning`) — Isolated `.amstralift/corpus/` ingestion, regression & negative-control validation fixtures, and mandatory HMAC-SHA256 human sign-off gating promotion into trusted P16 `TransformationNode` rules (`amstralift learn`)**
 
@@ -595,7 +595,7 @@ Trusted Rule
 
 ---
 
-### P29 — Universal Semantic Model ✅ (Unreleased)
+### P29 — Universal Semantic Model ✅ (v0.4.0)
 
 > **Implemented (`amstralift.semantic.universal`) — Ecosystem-independent `UniversalSoftwareModel` and semantic diff across Angular, React, Python, .NET, Java, and Go spanning all 10 contract classes (`amstralift usm` / `amstralift semantic`)**
 
@@ -625,7 +625,7 @@ Authentication Boundary
 
 ---
 
-### P30 — Autonomous Modernization Agent ✅ (Unreleased)
+### P30 — Autonomous Modernization Agent ✅ (v0.4.0)
 
 > **Implemented (`amstralift.agent`) — Pluggable `ReasoningBackend` protocol (`HeuristicModernizationReasoner`) orchestrating USM, P17 plan, P18 conflicts, P20 policy, P19 execution, Gates + P25 risk + optional P26 runtime check, P23 human approval pause/halt, and P24 signed provenance (`amstralift agent plan` / `run`)**
 

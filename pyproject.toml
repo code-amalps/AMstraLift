@@ -1,6 +1,6 @@
 [project]
 name = "amstralift"
-version = "0.3.0"
+version = "0.4.0"
 description = "Automated dependency and framework upgrade engine with a cryptographically bound trust boundary."
 readme = "README.md"
 authors = [
