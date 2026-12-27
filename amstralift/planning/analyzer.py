@@ -102,6 +102,10 @@ class RepoAnalyzer:
                     return "angular"
                 if "react" in deps:
                     return "react"
+                if not (data.get("private") and "workspaces" in data and not deps) and (
+                    deps or data.get("scripts") or data.get("main") or data.get("type")
+                ):
+                    return "nodejs"
             except Exception:
                 pass
 
@@ -119,6 +123,25 @@ class RepoAnalyzer:
             or (repo_path / "requirements.txt").exists()
         ):
             return "python"
+
+        if (repo_path / "go.mod").is_file():
+            return "go"
+
+        if (
+            (repo_path / "pom.xml").is_file()
+            or (repo_path / "build.gradle").is_file()
+            or (repo_path / "build.gradle.kts").is_file()
+        ):
+            return "java"
+
+        if (repo_path / "Cargo.toml").is_file():
+            return "rust"
+
+        if (repo_path / "Gemfile").is_file():
+            return "ruby"
+
+        if (repo_path / "composer.json").is_file():
+            return "php"
 
         # Default fallback
         return "angular"
@@ -187,6 +210,91 @@ class RepoAnalyzer:
                         clean = ver.strip().lstrip("^~>=<")
                         major = extract_major_version(ver)
                         return clean, major
+                except Exception:
+                    pass
+            return None, None
+
+        if eco in ("nodejs", "node", "vue"):
+            pkg_file = repo_path / "package.json"
+            if pkg_file.is_file():
+                try:
+                    data = json.loads(pkg_file.read_text(encoding="utf-8"))
+                    deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+                    raw_ver = (data.get("engines") or {}).get("node") or deps.get("vue") or data.get("version")
+                    if raw_ver:
+                        clean = str(raw_ver).strip().lstrip("^~>=<")
+                        return clean, extract_major_version(str(raw_ver))
+                except Exception:
+                    pass
+            return None, None
+
+        if eco in ("go", "golang"):
+            go_mod = repo_path / "go.mod"
+            if go_mod.is_file():
+                try:
+                    m = re.search(r"^\s*go\s+(\d+)\.(\d+)(?:\.(\d+))?", go_mod.read_text(encoding="utf-8"), re.MULTILINE)
+                    if m:
+                        raw = f"{m.group(1)}.{m.group(2)}" + (f".{m.group(3)}" if m.group(3) else "")
+                        return raw, int(m.group(2))
+                except Exception:
+                    pass
+            return None, None
+
+        if eco in ("java", "maven", "gradle"):
+            pom = repo_path / "pom.xml"
+            if pom.is_file():
+                try:
+                    txt = pom.read_text(encoding="utf-8", errors="ignore")
+                    m = re.search(
+                        r"<(?:java\.version|maven\.compiler\.(?:source|target)|release)>\s*(\d+)",
+                        txt,
+                    )
+                    if m:
+                        return m.group(1), int(m.group(1))
+                except Exception:
+                    pass
+            for gname in ("build.gradle", "build.gradle.kts"):
+                gf = repo_path / gname
+                if gf.is_file():
+                    try:
+                        m = re.search(r"(?:JavaLanguageVersion\.of|VERSION_)(\d+)", gf.read_text(encoding="utf-8", errors="ignore"))
+                        if m:
+                            return m.group(1), int(m.group(1))
+                    except Exception:
+                        pass
+            return None, None
+
+        if eco in ("rust", "cargo"):
+            cargo = repo_path / "Cargo.toml"
+            if cargo.is_file():
+                try:
+                    m = re.search(r'edition\s*=\s*["\'](\d{4})["\']', cargo.read_text(encoding="utf-8"))
+                    if m:
+                        return m.group(1), int(m.group(1))
+                except Exception:
+                    pass
+            return None, None
+
+        if eco in ("ruby", "rubygems"):
+            gemfile = repo_path / "Gemfile"
+            if gemfile.is_file():
+                try:
+                    m = re.search(r'ruby\s+["\'][^0-9]*(\d+)\.(\d+)', gemfile.read_text(encoding="utf-8"))
+                    if m:
+                        return f"{m.group(1)}.{m.group(2)}", int(m.group(1))
+                except Exception:
+                    pass
+            return None, None
+
+        if eco in ("php", "composer"):
+            comp = repo_path / "composer.json"
+            if comp.is_file():
+                try:
+                    data = json.loads(comp.read_text(encoding="utf-8"))
+                    php_v = (data.get("require") or {}).get("php")
+                    if php_v:
+                        clean = str(php_v).strip().lstrip("^~>=<v ")
+                        return clean, extract_major_version(clean)
                 except Exception:
                     pass
             return None, None
@@ -295,12 +403,22 @@ class RepoAnalyzer:
         manifests: list[str] = []
         eco = ecosystem.lower()
         candidates: list[str] = []
-        if eco in ("angular", "react"):
+        if eco in ("angular", "react", "nodejs", "node", "vue"):
             candidates = ["package.json", "package-lock.json", "angular.json", "tsconfig.json"]
         elif eco == "dotnet":
             candidates = ["Directory.Build.props", "Directory.Packages.props", "NuGet.config"]
         elif eco == "python":
             candidates = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"]
+        elif eco in ("go", "golang"):
+            candidates = ["go.mod", "go.sum"]
+        elif eco in ("java", "maven", "gradle"):
+            candidates = ["pom.xml", "build.gradle", "build.gradle.kts"]
+        elif eco in ("rust", "cargo"):
+            candidates = ["Cargo.toml", "Cargo.lock"]
+        elif eco in ("ruby", "rubygems"):
+            candidates = ["Gemfile", "Gemfile.lock"]
+        elif eco in ("php", "composer"):
+            candidates = ["composer.json", "composer.lock"]
 
         for cand in candidates:
             if (repo_path / cand).exists():

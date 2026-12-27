@@ -45,10 +45,14 @@ class UniversalEcosystem(str, Enum):
 
     ANGULAR = "angular"
     REACT = "react"
+    NODEJS = "nodejs"
     PYTHON = "python"
     DOTNET = "dotnet"
     JAVA = "java"
     GO = "go"
+    RUST = "rust"
+    RUBY = "ruby"
+    PHP = "php"
     UNKNOWN = "unknown"
 
 
@@ -173,8 +177,12 @@ class UniversalSemanticExtractor:
                     deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
                     if "@angular/core" in deps:
                         found.add(UniversalEcosystem.ANGULAR)
-                    if "react" in deps or "react-dom" in deps or "next" in deps:
+                    elif "react" in deps or "react-dom" in deps or "next" in deps:
                         found.add(UniversalEcosystem.REACT)
+                    elif not (pkg.get("private") and "workspaces" in pkg and not deps) and (
+                        deps or pkg.get("scripts") or pkg.get("main") or pkg.get("type")
+                    ):
+                        found.add(UniversalEcosystem.NODEJS)
                 except Exception:
                     pass
             elif suffix in (".tsx", ".jsx"):
@@ -187,6 +195,12 @@ class UniversalSemanticExtractor:
                 found.add(UniversalEcosystem.JAVA)
             elif name == "go.mod" or suffix == ".go":
                 found.add(UniversalEcosystem.GO)
+            elif name == "cargo.toml" or suffix == ".rs":
+                found.add(UniversalEcosystem.RUST)
+            elif name == "gemfile" or suffix == ".rb":
+                found.add(UniversalEcosystem.RUBY)
+            elif name == "composer.json" or suffix == ".php":
+                found.add(UniversalEcosystem.PHP)
 
         return sorted(found, key=lambda e: e.value)
 
@@ -223,14 +237,22 @@ class UniversalSemanticExtractor:
                 elements.extend(cls._extract_gradle(f, rel_posix))
             elif lower_name == "go.mod":
                 elements.extend(cls._extract_go_mod(f, rel_posix))
+            elif lower_name == "cargo.toml":
+                elements.extend(cls._extract_cargo_toml(f, rel_posix))
+            elif lower_name == "gemfile":
+                elements.extend(cls._extract_gemfile(f, rel_posix))
+            elif lower_name == "composer.json":
+                elements.extend(cls._extract_composer_json(f, rel_posix))
             elif suffix == ".py":
                 elements.extend(cls._extract_python_source(f, rel_posix))
-            elif suffix in (".ts", ".tsx", ".js", ".jsx"):
+            elif suffix in (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue"):
                 eco = (
                     UniversalEcosystem.ANGULAR
                     if UniversalEcosystem.ANGULAR in ecosystems and suffix in (".ts", ".js")
                     else UniversalEcosystem.REACT
                     if suffix in (".tsx", ".jsx") or UniversalEcosystem.REACT in ecosystems
+                    else UniversalEcosystem.NODEJS
+                    if UniversalEcosystem.NODEJS in ecosystems
                     else UniversalEcosystem.ANGULAR
                 )
                 elements.extend(cls._extract_ts_js_source(f, rel_posix, eco))
@@ -240,6 +262,12 @@ class UniversalSemanticExtractor:
                 elements.extend(cls._extract_java_source(f, rel_posix))
             elif suffix == ".go":
                 elements.extend(cls._extract_go_source(f, rel_posix))
+            elif suffix == ".rs":
+                elements.extend(cls._extract_rust_source(f, rel_posix))
+            elif suffix == ".rb":
+                elements.extend(cls._extract_ruby_source(f, rel_posix))
+            elif suffix == ".php":
+                elements.extend(cls._extract_php_source(f, rel_posix))
             elif suffix == ".sql":
                 elements.extend(cls._extract_sql_schema(f, rel_posix, ecosystems))
             elif cls._is_config_file(lower_name):
@@ -389,7 +417,7 @@ class UniversalSemanticExtractor:
             if "@angular/core" in all_deps
             else UniversalEcosystem.REACT
             if "react" in all_deps or "react-dom" in all_deps
-            else UniversalEcosystem.ANGULAR
+            else UniversalEcosystem.NODEJS
         )
         for dep_name in sorted(all_deps.keys()):
             ver = str(all_deps[dep_name])
@@ -1178,4 +1206,189 @@ class UniversalSemanticExtractor:
                 )
             )
 
+        return out
+
+    @staticmethod
+    def _extract_cargo_toml(path: Path, rel: str) -> list[UniversalContractElement]:
+        from amstralift.adapters.rust import RustAdapter
+
+        out: list[UniversalContractElement] = []
+        deps = RustAdapter().get_declared_dependencies(path.parent)
+        for pkg in sorted(deps.keys()):
+            ver = deps[pkg]
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.DEPENDENCY,
+                    canonical_id=f"dep:{pkg}",
+                    name=pkg,
+                    ecosystem=UniversalEcosystem.RUST,
+                    file_path=rel,
+                    signature=f"{pkg}@{ver}",
+                )
+            )
+        return out
+
+    @staticmethod
+    def _extract_gemfile(path: Path, rel: str) -> list[UniversalContractElement]:
+        from amstralift.adapters.ruby import RubyAdapter
+
+        out: list[UniversalContractElement] = []
+        deps = RubyAdapter().get_declared_dependencies(path.parent)
+        for gem_name in sorted(deps.keys()):
+            ver = deps[gem_name]
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.DEPENDENCY,
+                    canonical_id=f"dep:{gem_name}",
+                    name=gem_name,
+                    ecosystem=UniversalEcosystem.RUBY,
+                    file_path=rel,
+                    signature=f"{gem_name}@{ver}",
+                )
+            )
+        return out
+
+    @staticmethod
+    def _extract_composer_json(path: Path, rel: str) -> list[UniversalContractElement]:
+        from amstralift.adapters.php import PhpAdapter
+
+        out: list[UniversalContractElement] = []
+        deps = PhpAdapter().get_declared_dependencies(path.parent)
+        for pkg in sorted(deps.keys()):
+            ver = deps[pkg]
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.DEPENDENCY,
+                    canonical_id=f"dep:{pkg}",
+                    name=pkg,
+                    ecosystem=UniversalEcosystem.PHP,
+                    file_path=rel,
+                    signature=f"{pkg}@{ver}",
+                )
+            )
+        return out
+
+    @classmethod
+    def _extract_rust_source(cls, path: Path, rel: str) -> list[UniversalContractElement]:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        out: list[UniversalContractElement] = []
+        eco = UniversalEcosystem.RUST
+
+        for m in re.finditer(r"#\[(?:get|post|put|delete|patch)\(\s*\"([^\"]+)\"", text, re.IGNORECASE):
+            verb = m.group(0).split("(")[0].lstrip("#[").upper()
+            rpath = m.group(1)
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.API,
+                    canonical_id=f"api:{verb}:{rpath}",
+                    name=f"{verb} {rpath}",
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"{verb} {rpath}",
+                )
+            )
+        for m in re.finditer(r"\bpub\s+(?:async\s+)?fn\s+([a-zA-Z0-9_]+)\s*\(", text):
+            fn = m.group(1)
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.SYMBOL,
+                    canonical_id=f"symbol:fn:{fn}",
+                    name=fn,
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"pub fn {fn}()",
+                )
+            )
+        for m in re.finditer(r"\bpub\s+struct\s+([A-Z][A-Za-z0-9_]*Service)\b", text):
+            sname = m.group(1)
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.SERVICE,
+                    canonical_id=f"service:{sname}",
+                    name=sname,
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"pub struct {sname}",
+                )
+            )
+        out.extend(cls._extract_cross_cutting_patterns(text, rel, eco))
+        return out
+
+    @classmethod
+    def _extract_ruby_source(cls, path: Path, rel: str) -> list[UniversalContractElement]:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        out: list[UniversalContractElement] = []
+        eco = UniversalEcosystem.RUBY
+
+        for m in re.finditer(r"""^\s*(get|post|put|delete|patch)\s+["']([^"']+)["']""", text, re.MULTILINE):
+            verb, rpath = m.group(1).upper(), m.group(2)
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.API,
+                    canonical_id=f"api:{verb}:{rpath}",
+                    name=f"{verb} {rpath}",
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"{verb} {rpath}",
+                )
+            )
+        for m in re.finditer(r"^\s*class\s+([A-Z][A-Za-z0-9_:]*)", text, re.MULTILINE):
+            cname = m.group(1)
+            kind = ContractEntityKind.SERVICE if cname.endswith("Service") else ContractEntityKind.SYMBOL
+            out.append(
+                UniversalContractElement(
+                    entity_kind=kind,
+                    canonical_id=f"{kind.value}:{cname}",
+                    name=cname,
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"class {cname}",
+                )
+            )
+        out.extend(cls._extract_cross_cutting_patterns(text, rel, eco))
+        return out
+
+    @classmethod
+    def _extract_php_source(cls, path: Path, rel: str) -> list[UniversalContractElement]:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        out: list[UniversalContractElement] = []
+        eco = UniversalEcosystem.PHP
+
+        for m in re.finditer(
+            r"""Route::(get|post|put|delete|patch)\s*\(\s*["']([^"']+)["']""",
+            text,
+            re.IGNORECASE,
+        ):
+            verb, rpath = m.group(1).upper(), m.group(2)
+            out.append(
+                UniversalContractElement(
+                    entity_kind=ContractEntityKind.API,
+                    canonical_id=f"api:{verb}:{rpath}",
+                    name=f"{verb} {rpath}",
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"Route::{verb.lower()}({rpath})",
+                )
+            )
+        for m in re.finditer(r"^\s*class\s+([A-Z][A-Za-z0-9_]*)", text, re.MULTILINE):
+            cname = m.group(1)
+            kind = ContractEntityKind.SERVICE if cname.endswith("Service") else ContractEntityKind.SYMBOL
+            out.append(
+                UniversalContractElement(
+                    entity_kind=kind,
+                    canonical_id=f"{kind.value}:{cname}",
+                    name=cname,
+                    ecosystem=eco,
+                    file_path=rel,
+                    line_number=_line_of_offset(text, m.start()),
+                    signature=f"class {cname}",
+                )
+            )
+        out.extend(cls._extract_cross_cutting_patterns(text, rel, eco))
         return out

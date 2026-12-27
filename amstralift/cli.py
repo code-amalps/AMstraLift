@@ -169,7 +169,7 @@ def init(
         typer.Option(
             "--ecosystem",
             "-e",
-            help="Ecosystem starter template: 'angular', 'react', 'dotnet', or 'python'.",
+            help="Ecosystem starter template: 'angular', 'react', 'dotnet', 'python', 'go', 'java', 'rust', 'nodejs', 'ruby', or 'php'.",
         ),
     ] = "angular",
     force: Annotated[bool, typer.Option("--force", "-f", help="Force scaffolding even if directory is not empty.")] = False,
@@ -926,7 +926,11 @@ def self_update_cmd(
 def graph_cmd(
     ecosystem: Annotated[
         str | None,
-        typer.Option("--ecosystem", "-e", help="Filter transformations by ecosystem (angular, dotnet, python, react)."),
+        typer.Option(
+            "--ecosystem",
+            "-e",
+            help="Filter transformations by ecosystem (angular, dotnet, python, react, go, java, rust, nodejs, ruby, php).",
+        ),
     ] = None,
     phases: Annotated[
         bool,
@@ -962,7 +966,10 @@ def graph_cmd(
         eco = ecosystem.strip().lower()
         active_nodes = [t.id for t in get_transformations_for_ecosystem(eco)]
         if not active_nodes:
-            console.print(f"[bold red]✖ Error:[/bold red] Unknown ecosystem '{ecosystem}'. Supported: angular, dotnet, python, react.")
+            console.print(
+                f"[bold red]✖ Error:[/bold red] Unknown ecosystem '{ecosystem}'. "
+                "Supported: angular, dotnet, python, react, go, java, rust, nodejs, ruby, php."
+            )
             raise typer.Exit(code=1)
     else:
         active_nodes = list(graph.nodes.keys())

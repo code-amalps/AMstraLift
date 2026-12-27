@@ -101,10 +101,107 @@ def extract_python_resolved_versions(repo_path: Path) -> dict[str, str]:
     return dict(sorted(resolved.items()))
 
 
+def extract_go_resolved_versions(repo_path: Path) -> dict[str, str]:
+    """Extract module -> resolved version from go.sum or go.mod."""
+    resolved: dict[str, str] = {}
+    go_sum = repo_path / "go.sum"
+    if go_sum.is_file():
+        try:
+            for line in go_sum.read_text(encoding="utf-8", errors="ignore").splitlines():
+                parts = line.split()
+                if len(parts) >= 2:
+                    mod, ver = parts[0], parts[1].split("/go.mod", 1)[0]
+                    resolved.setdefault(mod, ver.lstrip("v"))
+        except Exception:
+            pass
+    if not resolved and (repo_path / "go.mod").is_file():
+        from amstralift.adapters.go import GoAdapter
+
+        return dict(sorted(GoAdapter().get_declared_dependencies(repo_path).items()))
+    return dict(sorted(resolved.items()))
+
+
+def extract_rust_resolved_versions(repo_path: Path) -> dict[str, str]:
+    """Extract crate -> resolved version from Cargo.lock or Cargo.toml."""
+    resolved: dict[str, str] = {}
+    cargo_lock = repo_path / "Cargo.lock"
+    if cargo_lock.is_file():
+        try:
+            try:
+                import tomllib
+            except ImportError:
+                import tomli as tomllib  # type: ignore
+            doc = tomllib.loads(cargo_lock.read_text(encoding="utf-8", errors="ignore"))
+            for pkg in doc.get("package", []):
+                if isinstance(pkg, dict) and pkg.get("name") and pkg.get("version"):
+                    resolved[str(pkg["name"])] = str(pkg["version"])
+        except Exception:
+            pass
+    if not resolved and (repo_path / "Cargo.toml").is_file():
+        from amstralift.adapters.rust import RustAdapter
+
+        return dict(sorted(RustAdapter().get_declared_dependencies(repo_path).items()))
+    return dict(sorted(resolved.items()))
+
+
+def extract_java_resolved_versions(repo_path: Path) -> dict[str, str]:
+    """Extract coordinate -> declared/resolved version from Maven/Gradle manifests."""
+    from amstralift.adapters.java import JavaAdapter
+
+    return dict(sorted(JavaAdapter().get_declared_dependencies(repo_path).items()))
+
+
+def extract_ruby_resolved_versions(repo_path: Path) -> dict[str, str]:
+    """Extract gem -> resolved version from Gemfile.lock or Gemfile."""
+    import re
+
+    resolved: dict[str, str] = {}
+    gemfile_lock = repo_path / "Gemfile.lock"
+    if gemfile_lock.is_file():
+        in_specs = False
+        for raw in gemfile_lock.read_text(encoding="utf-8", errors="ignore").splitlines():
+            stripped = raw.strip()
+            if stripped == "specs:":
+                in_specs = True
+                continue
+            if in_specs and not raw.startswith(" "):
+                in_specs = False
+                continue
+            if in_specs and raw.startswith("    ") and not raw.startswith("      "):
+                m = re.match(r"^\s+([A-Za-z0-9.\-_]+)\s+\(([^)]+)\)", raw)
+                if m:
+                    resolved[m.group(1)] = m.group(2)
+    if not resolved and (repo_path / "Gemfile").is_file():
+        from amstralift.adapters.ruby import RubyAdapter
+
+        return dict(sorted(RubyAdapter().get_declared_dependencies(repo_path).items()))
+    return dict(sorted(resolved.items()))
+
+
+def extract_php_resolved_versions(repo_path: Path) -> dict[str, str]:
+    """Extract composer package -> resolved version from composer.lock or composer.json."""
+    resolved: dict[str, str] = {}
+    composer_lock = repo_path / "composer.lock"
+    if composer_lock.is_file():
+        try:
+            doc = json.loads(composer_lock.read_text(encoding="utf-8", errors="ignore"))
+            for section in ("packages", "packages-dev"):
+                for pkg in doc.get(section, []):
+                    if isinstance(pkg, dict) and pkg.get("name") and pkg.get("version"):
+                        resolved[str(pkg["name"])] = str(pkg["version"]).lstrip("v")
+        except Exception:
+            pass
+    if not resolved and (repo_path / "composer.json").is_file():
+        from amstralift.adapters.php import PhpAdapter
+
+        return dict(sorted(PhpAdapter().get_declared_dependencies(repo_path).items()))
+    return dict(sorted(resolved.items()))
+
+
 def capture_resolved_versions(repo_path: Path, ecosystem: str) -> dict[str, str]:
     """Capture snapshot of exact resolved dependency versions in the workspace."""
     eco = ecosystem.lower()
-    if eco in ("angular", "react", "node", "npm"):
+    if eco in ("angular", "react", "node", "nodejs", "vue", "npm"):
         lock_file = repo_path / "package-lock.json"
         if not lock_file.exists():
             lock_file = repo_path.parent / "package-lock.json"
@@ -113,4 +210,14 @@ def capture_resolved_versions(repo_path: Path, ecosystem: str) -> dict[str, str]
         return extract_dotnet_resolved_versions(repo_path)
     elif eco == "python":
         return extract_python_resolved_versions(repo_path)
+    elif eco in ("go", "golang"):
+        return extract_go_resolved_versions(repo_path)
+    elif eco in ("java", "maven", "gradle"):
+        return extract_java_resolved_versions(repo_path)
+    elif eco in ("rust", "cargo"):
+        return extract_rust_resolved_versions(repo_path)
+    elif eco in ("ruby", "rubygems"):
+        return extract_ruby_resolved_versions(repo_path)
+    elif eco in ("php", "composer", "packagist"):
+        return extract_php_resolved_versions(repo_path)
     return {}

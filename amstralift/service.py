@@ -13,8 +13,14 @@ from typing import Any
 from amstralift.adapters.angular import AngularAdapter
 from amstralift.adapters.base import BaseAdapter
 from amstralift.adapters.dotnet import DotNetAdapter
+from amstralift.adapters.go import GoAdapter
+from amstralift.adapters.java import JavaAdapter
+from amstralift.adapters.nodejs import NodejsAdapter
+from amstralift.adapters.php import PhpAdapter
 from amstralift.adapters.python import PythonAdapter
 from amstralift.adapters.react import ReactAdapter
+from amstralift.adapters.ruby import RubyAdapter
+from amstralift.adapters.rust import RustAdapter
 from amstralift.core.cancellation import CancellableScope, CancellationToken, check_cancelled
 from amstralift.core.crypto import load_hmac_secret, sign_bundle
 from amstralift.core.models import DependencyChange, MonorepoTopology, PullRequestProposal, SignedAdvisoryBundle
@@ -48,17 +54,39 @@ class UpgradeOrchestrator:
         self.incremental = incremental
         self.adapters: dict[str, BaseAdapter] = {
             "angular": AngularAdapter(lts_config=angular_lts_config, incremental=incremental),
+            "react": ReactAdapter(incremental=incremental),
             "python": PythonAdapter(runtime_config=python_runtime_config),
             "dotnet": DotNetAdapter(incremental=incremental),
-            "react": ReactAdapter(incremental=incremental),
+            "go": GoAdapter(incremental=incremental),
+            "java": JavaAdapter(incremental=incremental),
+            "rust": RustAdapter(incremental=incremental),
+            "nodejs": NodejsAdapter(incremental=incremental),
+            "ruby": RubyAdapter(incremental=incremental),
+            "php": PhpAdapter(incremental=incremental),
         }
 
+    _ALIASES = {
+        ".net": "dotnet",
+        "golang": "go",
+        "maven": "java",
+        "gradle": "java",
+        "cargo": "rust",
+        "crates.io": "rust",
+        "node": "nodejs",
+        "vue": "nodejs",
+        "rubygems": "ruby",
+        "composer": "php",
+        "packagist": "php",
+    }
+
     def get_adapter(self, name: str) -> BaseAdapter:
-        if name not in self.adapters:
+        key = name.strip().lower()
+        key = self._ALIASES.get(key, key)
+        if key not in self.adapters:
             raise OrchestrationError(
                 f"Unsupported ecosystem adapter: '{name}'. Supported: {list(self.adapters.keys())}"
             )
-        return self.adapters[name]
+        return self.adapters[key]
 
     def auto_detect_ecosystem(self, repo_path: Path, subproject: str | None = None) -> str:
         """Automatically identify the repository or subproject ecosystem."""

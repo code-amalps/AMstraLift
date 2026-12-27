@@ -168,6 +168,84 @@ _STRUCTURAL_SPECS: tuple[_PatternSpec, ...] = (
         file_globs=("*.cs",),
         regex=r"\bnew\s+WebClient\s*\(",
     ),
+    # Go
+    _PatternSpec(
+        pattern_id="go-ioutil-deprecated",
+        ecosystem="go",
+        category=TransformationCategory.CLEANUP,
+        risk=TransformationRisk.LOW,
+        title="Replace deprecated io/ioutil package calls with io and os",
+        description="Detects deprecated io/ioutil ReadAll/ReadFile/WriteFile removed/deprecated since Go 1.16.",
+        match_pattern=r"\bioutil\.(ReadAll|ReadFile|WriteFile|TempDir|TempFile)\b",
+        replacement_template="os.$1 / io.$1",
+        file_globs=("*.go",),
+        regex=r"\bioutil\.(?:ReadAll|ReadFile|WriteFile|TempDir|TempFile)\b",
+    ),
+    # Java
+    _PatternSpec(
+        pattern_id="java-junit4-to-junit5",
+        ecosystem="java",
+        category=TransformationCategory.AST,
+        risk=TransformationRisk.LOW,
+        title="Migrate JUnit 4 org.junit imports to JUnit 5 Jupiter",
+        description="Detects legacy org.junit.Test / Before / Assert annotations replaceable by org.junit.jupiter.api.",
+        match_pattern=r"\bimport\s+org\.junit\.(?:Test|Before|After|Assert)\b",
+        replacement_template="import org.junit.jupiter.api.*",
+        file_globs=("*.java",),
+        regex=r"\bimport\s+org\.junit\.(?:Test|Before|After|Assert)\b",
+    ),
+    # Rust
+    _PatternSpec(
+        pattern_id="rust-try-macro-legacy",
+        ecosystem="rust",
+        category=TransformationCategory.AST,
+        risk=TransformationRisk.LOW,
+        title="Replace legacy Rust try! macro with ? operator",
+        description="Detects deprecated try!(...) macro deprecated in Rust 2018+.",
+        match_pattern=r"\btry!\s*\(",
+        replacement_template="expr?",
+        file_globs=("*.rs",),
+        regex=r"\btry!\s*\(",
+    ),
+    # Node.js / Vue
+    _PatternSpec(
+        pattern_id="nodejs-commonjs-require",
+        ecosystem="nodejs",
+        category=TransformationCategory.CONFIG,
+        risk=TransformationRisk.MEDIUM,
+        title="Migrate CommonJS require() to native ES Module import",
+        description="Detects CommonJS require() declarations in Node.js modules eligible for ESM modernization.",
+        match_pattern=r"\bconst\s+\w+\s*=\s*require\(",
+        replacement_template="import ... from ...",
+        file_globs=("*.js", "*.mjs", "*.cjs", "*.ts"),
+        regex=r"\b(?:const|let|var)\s+[A-Za-z0-9_{},\s]+\s*=\s*require\s*\(",
+    ),
+    # Ruby
+    _PatternSpec(
+        pattern_id="ruby-uri-escape-removed",
+        ecosystem="ruby",
+        category=TransformationCategory.CLEANUP,
+        risk=TransformationRisk.MEDIUM,
+        title="Replace removed URI.escape / URI.encode with CGI.escape",
+        description="Detects URI.escape removed in Ruby 3.0+.",
+        match_pattern=r"\bURI\.(?:escape|encode)\s*\(",
+        replacement_template="CGI.escape(",
+        file_globs=("*.rb",),
+        regex=r"\bURI\.(?:escape|encode)\s*\(",
+    ),
+    # PHP
+    _PatternSpec(
+        pattern_id="php-legacy-mysql-ext",
+        ecosystem="php",
+        category=TransformationCategory.FRAMEWORK,
+        risk=TransformationRisk.HIGH,
+        title="Migrate removed ext/mysql mysql_query() calls to PDO",
+        description="Detects removed mysql_* functions incompatible with PHP 7/8+.",
+        match_pattern=r"\bmysql_(?:connect|query|fetch_assoc)\s*\(",
+        replacement_template="PDO prepared statement",
+        file_globs=("*.php",),
+        regex=r"\bmysql_(?:connect|query|fetch_assoc)\s*\(",
+    ),
 )
 
 _SPEC_BY_ID: dict[str, _PatternSpec] = {s.pattern_id: s for s in _STRUCTURAL_SPECS}
@@ -269,7 +347,22 @@ class PatternMiningEngine:
 
                 if suffix == ".py":
                     cls._scan_python_ast(f, repo_label, rel_posix, evidences_by_id)
-                elif suffix in (".ts", ".tsx", ".js", ".jsx", ".html", ".cs"):
+                elif suffix in (
+                    ".ts",
+                    ".tsx",
+                    ".js",
+                    ".jsx",
+                    ".mjs",
+                    ".cjs",
+                    ".vue",
+                    ".html",
+                    ".cs",
+                    ".go",
+                    ".java",
+                    ".rs",
+                    ".rb",
+                    ".php",
+                ):
                     cls._scan_structural_file(f, repo_label, rel_posix, suffix, evidences_by_id)
 
         findings: list[MinedPatternFinding] = []

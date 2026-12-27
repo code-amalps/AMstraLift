@@ -52,21 +52,33 @@ class RemediationPlanGenerator:
                 # Fallback: check if latest stable GA version can be fetched from ecosystem registry
                 try:
                     eco = report.ecosystem.lower()
+                    latest_ver: str | None = None
                     if eco in ("dotnet", "nuget"):
                         from amstralift.adapters.dotnet import DotNetAdapter
                         latest_ver = DotNetAdapter().fetch_latest_version(pkg)
-                        if latest_ver and latest_ver != current_ver:
-                            all_fixed.add(latest_ver)
-                    elif eco in ("angular", "react", "npm"):
+                    elif eco in ("angular", "react", "nodejs", "node", "vue", "npm"):
                         from amstralift.adapters.react import ReactAdapter
                         latest_ver = ReactAdapter().fetch_latest_version(pkg)
-                        if latest_ver and latest_ver != current_ver:
-                            all_fixed.add(latest_ver)
                     elif eco in ("python", "pypi"):
                         from amstralift.adapters.python import PythonAdapter
                         latest_ver = PythonAdapter().fetch_latest_version(pkg)
-                        if latest_ver and latest_ver != current_ver:
-                            all_fixed.add(latest_ver)
+                    elif eco in ("go", "golang"):
+                        from amstralift.adapters.go import GoAdapter
+                        latest_ver = GoAdapter().fetch_latest_version(pkg)
+                    elif eco in ("java", "maven", "gradle"):
+                        from amstralift.adapters.java import JavaAdapter
+                        latest_ver = JavaAdapter().fetch_latest_version(pkg)
+                    elif eco in ("rust", "cargo", "crates.io"):
+                        from amstralift.adapters.rust import RustAdapter
+                        latest_ver = RustAdapter().fetch_latest_version(pkg)
+                    elif eco in ("ruby", "rubygems"):
+                        from amstralift.adapters.ruby import RubyAdapter
+                        latest_ver = RubyAdapter().fetch_latest_version(pkg)
+                    elif eco in ("php", "composer", "packagist"):
+                        from amstralift.adapters.php import PhpAdapter
+                        latest_ver = PhpAdapter().fetch_latest_version(pkg)
+                    if latest_ver and latest_ver != current_ver:
+                        all_fixed.add(latest_ver)
                 except Exception:
                     pass
 

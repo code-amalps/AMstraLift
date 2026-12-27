@@ -229,6 +229,156 @@ def get_standard_transformations() -> list[TransformationNode]:
             risk=TransformationRisk.LOW,
             affected_file_patterns=["**/*.tsx", "**/*.jsx"],
         ),
+        # --- Go Ecosystem ---
+        TransformationNode(
+            id="go:mod-tidy",
+            name="Go Module Graph Tidy & Sum Alignment",
+            description="Prunes unused requirements and aligns go.mod / go.sum checksums cleanly.",
+            ecosystem="go",
+            category=TransformationCategory.DEPENDENCY,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["go.mod", "go.sum"],
+        ),
+        TransformationNode(
+            id="go:toolchain-upgrade",
+            name="Upgrade Go Toolchain Directive",
+            description="Updates the go version directive in go.mod to the target Go release.",
+            ecosystem="go",
+            category=TransformationCategory.CONFIG,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["go.mod"],
+        ),
+        TransformationNode(
+            id="go:vet",
+            name="Go Vet Static Correctness Audit",
+            description="Executes go vet static analysis across all packages.",
+            ecosystem="go",
+            category=TransformationCategory.CLEANUP,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["**/*.go"],
+        ),
+        TransformationNode(
+            id="go:fmt",
+            name="Go Source Canonical Formatting (gofmt)",
+            description="Formats Go source files using standard gofmt rules.",
+            ecosystem="go",
+            category=TransformationCategory.STYLE,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["**/*.go"],
+        ),
+        # --- Java Ecosystem ---
+        TransformationNode(
+            id="java:lts-target",
+            name="Upgrade Java LTS Compiler Target",
+            description="Updates maven.compiler.source/target or Gradle Java toolchain to LTS (17/21).",
+            ecosystem="java",
+            category=TransformationCategory.CONFIG,
+            risk=TransformationRisk.MEDIUM,
+            affected_file_patterns=["pom.xml", "build.gradle", "build.gradle.kts"],
+        ),
+        TransformationNode(
+            id="java:maven-enforcer",
+            name="Align Maven/Gradle Dependency Convergence",
+            description="Synchronizes direct and BOM-managed JVM dependency versions.",
+            ecosystem="java",
+            category=TransformationCategory.DEPENDENCY,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["pom.xml", "build.gradle", "build.gradle.kts"],
+        ),
+        TransformationNode(
+            id="java:junit5-migration",
+            name="JUnit 4 to JUnit 5 Jupiter Migration",
+            description="Migrates legacy org.junit annotations to org.junit.jupiter.api.",
+            ecosystem="java",
+            category=TransformationCategory.AST,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["src/test/**/*.java"],
+        ),
+        # --- Rust Ecosystem ---
+        TransformationNode(
+            id="rust:edition-upgrade",
+            name="Upgrade Rust Cargo Edition",
+            description="Updates Cargo.toml edition target (e.g., 2018/2021 -> 2024).",
+            ecosystem="rust",
+            category=TransformationCategory.CONFIG,
+            risk=TransformationRisk.MEDIUM,
+            affected_file_patterns=["Cargo.toml", "Cargo.lock"],
+        ),
+        TransformationNode(
+            id="rust:cargo-clippy",
+            name="Cargo Clippy Idiomatic Lints",
+            description="Applies compiler-verified Rust idiomatic lints across targets.",
+            ecosystem="rust",
+            category=TransformationCategory.CLEANUP,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["src/**/*.rs"],
+        ),
+        TransformationNode(
+            id="rust:cargo-fmt",
+            name="Rustfmt Canonical Source Formatting",
+            description="Normalizes Rust formatting via rustfmt.",
+            ecosystem="rust",
+            category=TransformationCategory.STYLE,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["**/*.rs"],
+        ),
+        # --- Generic Node.js / TypeScript / Vue Ecosystem ---
+        TransformationNode(
+            id="nodejs:esm-migration",
+            name="Node.js ESM & Modern Module Resolution",
+            description="Standardizes package.json type=module and modern tsconfig moduleResolution.",
+            ecosystem="nodejs",
+            category=TransformationCategory.CONFIG,
+            risk=TransformationRisk.MEDIUM,
+            affected_file_patterns=["package.json", "tsconfig.json"],
+        ),
+        TransformationNode(
+            id="nodejs:eslint-flat",
+            name="Node.js / Vue ESLint Flat Config Alignment",
+            description="Migrates legacy .eslintrc configs to ESLint flat configuration.",
+            ecosystem="nodejs",
+            category=TransformationCategory.STYLE,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["eslint.config.js", "eslint.config.mjs", ".eslintrc.*"],
+        ),
+        # --- Ruby Ecosystem ---
+        TransformationNode(
+            id="ruby:bundler-update",
+            name="Bundler Gem Constraint Alignment",
+            description="Synchronizes Gemfile constraints and Gemfile.lock resolutions.",
+            ecosystem="ruby",
+            category=TransformationCategory.DEPENDENCY,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["Gemfile", "Gemfile.lock"],
+        ),
+        TransformationNode(
+            id="ruby:rubocop-style",
+            name="RuboCop Modern Ruby Style & Lint Fixes",
+            description="Applies safe RuboCop autocorrections for Ruby 3.x compatibility.",
+            ecosystem="ruby",
+            category=TransformationCategory.STYLE,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["**/*.rb", ".rubocop.yml"],
+        ),
+        # --- PHP Ecosystem ---
+        TransformationNode(
+            id="php:composer-align",
+            name="Composer Constraint & Platform Alignment",
+            description="Aligns composer.json package constraints and PHP platform version.",
+            ecosystem="php",
+            category=TransformationCategory.DEPENDENCY,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["composer.json", "composer.lock"],
+        ),
+        TransformationNode(
+            id="php:psr12-cs",
+            name="PHP PSR-12 Coding Standard Alignment",
+            description="Enforces PSR-12 formatting and PHP 8 compatibility checks.",
+            ecosystem="php",
+            category=TransformationCategory.STYLE,
+            risk=TransformationRisk.LOW,
+            affected_file_patterns=["**/*.php"],
+        ),
     ]
 
 
@@ -360,10 +510,72 @@ def build_default_graph() -> TransformationGraph:
         "JSX transform should be established before modernizing hook conventions",
     )
 
+    # --- Go, Java, Rust, Node.js, Ruby, PHP Dependency Chains ---
+    graph.add_edge(
+        "go:toolchain-upgrade",
+        "go:mod-tidy",
+        EdgeType.PREREQUISITE,
+        "Go toolchain directive update precedes module graph tidy",
+    )
+    graph.add_edge(
+        "go:mod-tidy",
+        "go:vet",
+        EdgeType.ORDERING,
+        "Tidy module graph before running static go vet checks",
+    )
+    graph.add_edge(
+        "java:lts-target",
+        "java:maven-enforcer",
+        EdgeType.PREREQUISITE,
+        "Java LTS compiler target must be configured before convergence alignment",
+    )
+    graph.add_edge(
+        "rust:edition-upgrade",
+        "rust:cargo-clippy",
+        EdgeType.PREREQUISITE,
+        "Cargo edition upgrade precedes clippy lint passes",
+    )
+    graph.add_edge(
+        "rust:cargo-clippy",
+        "rust:cargo-fmt",
+        EdgeType.ORDERING,
+        "Format Rust code cleanly after clippy lints",
+    )
+    graph.add_edge(
+        "nodejs:esm-migration",
+        "nodejs:eslint-flat",
+        EdgeType.ORDERING,
+        "Module configuration precedes ESLint config updates",
+    )
+    graph.add_edge(
+        "ruby:bundler-update",
+        "ruby:rubocop-style",
+        EdgeType.ORDERING,
+        "Align gem versions before running RuboCop checks",
+    )
+    graph.add_edge(
+        "php:composer-align",
+        "php:psr12-cs",
+        EdgeType.ORDERING,
+        "Align Composer dependencies before PSR-12 coding standard checks",
+    )
+
     return graph
 
 
 def get_transformations_for_ecosystem(ecosystem: str) -> list[TransformationNode]:
     """Retrieve all standard transformations belonging to a given ecosystem."""
-    eco = ecosystem.strip().lower()
+    aliases = {
+        "node": "nodejs",
+        "vue": "nodejs",
+        "golang": "go",
+        "maven": "java",
+        "gradle": "java",
+        "cargo": "rust",
+        "rubygems": "ruby",
+        "composer": "php",
+        ".net": "dotnet",
+    }
+    raw = ecosystem.strip().lower()
+    eco = aliases.get(raw, raw)
     return [t for t in get_standard_transformations() if t.ecosystem.lower() == eco]

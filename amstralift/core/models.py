@@ -1,5 +1,6 @@
 """Core Pydantic models and data contracts for AMstraLift."""
 
+import re
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal
@@ -212,5 +213,31 @@ class MonorepoTopology(BaseModel):
     is_monorepo: bool                          # True if repo contains multiple projects or sub-projects
     projects: list[DiscoveredProject]          # All detected projects
     ecosystems: list[str]                      # Unique list of ecosystems present
+
+
+def parse_ecosystem_major_version(
+    version_str: str | None,
+    ecosystem: str = "",
+    target_major: int | None = None,
+) -> int | None:
+    """Parse version integer matching the ecosystem's canonical cadence.
+
+    Python (3.11 -> 12) and Go (1.22 -> 23) track minor version digits as their
+    generation number when target_major uses that same convention.
+    """
+    if not version_str:
+        return None
+    raw = str(version_str).strip()
+    eco_low = ecosystem.strip().lower()
+    if eco_low == "python" and target_major and target_major >= 10:
+        py_m = re.search(r"3\.(\d+)", raw)
+        if py_m:
+            return int(py_m.group(1))
+    elif eco_low in ("go", "golang") and target_major and target_major >= 15:
+        go_m = re.search(r"1\.(\d+)", raw)
+        if go_m:
+            return int(go_m.group(1))
+    match = re.search(r"(\d+)", raw)
+    return int(match.group(1)) if match else None
 
 

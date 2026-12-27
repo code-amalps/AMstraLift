@@ -30,15 +30,16 @@ class PolicyEvaluator:
         violations: list[PolicyViolation] = []
         passed_checks: list[str] = []
 
+        from amstralift.core.models import parse_ecosystem_major_version
+
         # 1. Governance Policy Evaluation
         gov = policy.governance
-        cur_major = None
-        if plan.current_version:
-            m = re.search(r"(\d+)", str(plan.current_version))
-            if m:
-                cur_major = int(m.group(1))
-
         tgt_major = plan.target_major
+        cur_major = parse_ecosystem_major_version(
+            plan.current_version,
+            plan.ecosystem,
+            target_major=tgt_major,
+        )
 
         if cur_major is not None and tgt_major is not None:
             is_major = tgt_major > cur_major

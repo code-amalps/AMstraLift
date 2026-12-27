@@ -36,6 +36,13 @@ DEFAULT_TARGET_MAJORS = {
     "dotnet": 8,
     "python": 12,
     "react": 18,
+    "go": 23,
+    "java": 21,
+    "rust": 2024,
+    "nodejs": 22,
+    "node": 22,
+    "ruby": 3,
+    "php": 8,
 }
 
 PHASE_CATEGORY_MAP = {

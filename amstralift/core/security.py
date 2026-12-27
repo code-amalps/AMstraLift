@@ -115,7 +115,7 @@ def classify_migration_diff(
 
     Required migrations only; any application source modified mandates manual review.
     """
-    manifest_extensions = {".json", ".lock", ".yaml", ".yml", ".toml"}
+    manifest_extensions = {".json", ".lock", ".yaml", ".yml", ".toml", ".xml", ".gradle", ".kts", ".sum"}
     manifest_names = {
         "package.json",
         "package-lock.json",
@@ -128,6 +128,17 @@ def classify_migration_diff(
         "pipfile.lock",
         "nuget.config",
         "packages.lock.json",
+        "go.mod",
+        "go.sum",
+        "cargo.toml",
+        "cargo.lock",
+        "pom.xml",
+        "build.gradle",
+        "build.gradle.kts",
+        "gemfile",
+        "gemfile.lock",
+        "composer.json",
+        "composer.lock",
         # Docker files — treated as manifests, not application source
         "dockerfile",
         "dockerfile.dev",
@@ -144,6 +155,9 @@ def classify_migration_diff(
         ".js",
         ".tsx",
         ".jsx",
+        ".mjs",
+        ".cjs",
+        ".vue",
         ".html",
         ".css",
         ".scss",
@@ -152,6 +166,10 @@ def classify_migration_diff(
         ".py",
         ".rs",
         ".go",
+        ".java",
+        ".kt",
+        ".rb",
+        ".php",
     }
 
     app_source_touched: list[str] = []

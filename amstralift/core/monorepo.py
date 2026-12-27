@@ -124,6 +124,23 @@ class MonorepoScanner:
                         )
                     )
                     found_in_dir = True
+                elif not (pkg_data.get("private") and "workspaces" in pkg_data and not deps) and (
+                    deps or pkg_data.get("scripts") or pkg_data.get("main") or pkg_data.get("type")
+                ):
+                    node_ver = (pkg_data.get("engines") or {}).get("node") or deps.get("vue") or deps.get("express")
+                    clean_ver = str(node_ver).lstrip("^~>=<") if node_ver else None
+                    name = pkg_data.get("name") or (current_dir.name if rel_path != "." else "root")
+                    discovered.append(
+                        DiscoveredProject(
+                            name=str(name),
+                            rel_path=rel_path,
+                            abs_path=str(current_dir),
+                            ecosystem="nodejs",
+                            framework_version=clean_ver or None,
+                            manifest_file="package.json",
+                        )
+                    )
+                    found_in_dir = True
             except Exception:
                 pass
 
@@ -186,6 +203,107 @@ class MonorepoScanner:
                     ecosystem="python",
                     framework_version=py_ver,
                     manifest_file=manifest,
+                )
+            )
+            found_in_dir = True
+
+        # 4. Check for Go (go.mod)
+        go_mod = current_dir / "go.mod"
+        if go_mod.is_file() and not found_in_dir:
+            go_ver = None
+            try:
+                m = re.search(r"^\s*go\s+(\d+\.\d+(?:\.\d+)?)", go_mod.read_text(encoding="utf-8"), re.MULTILINE)
+                if m:
+                    go_ver = m.group(1)
+            except Exception:
+                pass
+            discovered.append(
+                DiscoveredProject(
+                    name=current_dir.name if rel_path != "." else "root",
+                    rel_path=rel_path,
+                    abs_path=str(current_dir),
+                    ecosystem="go",
+                    framework_version=go_ver,
+                    manifest_file="go.mod",
+                )
+            )
+            found_in_dir = True
+
+        # 5. Check for Java (Maven pom.xml / Gradle build.gradle*)
+        if not found_in_dir:
+            java_manifest = next(
+                (current_dir / f for f in ("pom.xml", "build.gradle.kts", "build.gradle") if (current_dir / f).is_file()),
+                None,
+            )
+            if java_manifest is not None:
+                discovered.append(
+                    DiscoveredProject(
+                        name=current_dir.name if rel_path != "." else "root",
+                        rel_path=rel_path,
+                        abs_path=str(current_dir),
+                        ecosystem="java",
+                        framework_version=None,
+                        manifest_file=java_manifest.name,
+                    )
+                )
+                found_in_dir = True
+
+        # 6. Check for Rust (Cargo.toml)
+        cargo_toml = current_dir / "Cargo.toml"
+        if cargo_toml.is_file() and not found_in_dir:
+            ed_ver = None
+            try:
+                m = re.search(r'edition\s*=\s*["\'](\d+)["\']', cargo_toml.read_text(encoding="utf-8"))
+                if m:
+                    ed_ver = m.group(1)
+            except Exception:
+                pass
+            discovered.append(
+                DiscoveredProject(
+                    name=current_dir.name if rel_path != "." else "root",
+                    rel_path=rel_path,
+                    abs_path=str(current_dir),
+                    ecosystem="rust",
+                    framework_version=ed_ver,
+                    manifest_file="Cargo.toml",
+                )
+            )
+            found_in_dir = True
+
+        # 7. Check for Ruby (Gemfile)
+        gemfile = current_dir / "Gemfile"
+        if gemfile.is_file() and not found_in_dir:
+            discovered.append(
+                DiscoveredProject(
+                    name=current_dir.name if rel_path != "." else "root",
+                    rel_path=rel_path,
+                    abs_path=str(current_dir),
+                    ecosystem="ruby",
+                    framework_version=None,
+                    manifest_file="Gemfile",
+                )
+            )
+            found_in_dir = True
+
+        # 8. Check for PHP (composer.json)
+        composer_json = current_dir / "composer.json"
+        if composer_json.is_file() and not found_in_dir:
+            php_ver = None
+            try:
+                cdata = json.loads(composer_json.read_text(encoding="utf-8"))
+                raw_php = (cdata.get("require") or {}).get("php")
+                if raw_php:
+                    php_ver = str(raw_php).lstrip("^~>=< ")
+            except Exception:
+                pass
+            discovered.append(
+                DiscoveredProject(
+                    name=current_dir.name if rel_path != "." else "root",
+                    rel_path=rel_path,
+                    abs_path=str(current_dir),
+                    ecosystem="php",
+                    framework_version=php_ver,
+                    manifest_file="composer.json",
                 )
             )
             found_in_dir = True

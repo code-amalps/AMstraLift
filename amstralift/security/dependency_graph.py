@@ -21,13 +21,13 @@ class DependencyGraphAnalyzer:
         """
         target_path = (repo_path / subproject).resolve() if subproject else repo_path
         eco = ecosystem.lower().strip()
-        if eco in ("angular", "react", "npm"):
+        if eco in ("angular", "react", "nodejs", "node", "vue", "npm"):
             res = cls.analyze_npm(target_path, eco)
             if not res and not subproject:
                 from amstralift.core.monorepo import MonorepoScanner
                 topo = MonorepoScanner.discover(repo_path)
                 for p in topo.projects:
-                    if p.ecosystem in ("angular", "react"):
+                    if p.ecosystem in ("angular", "react", "nodejs"):
                         res.extend(cls.analyze_npm(Path(p.abs_path), p.ecosystem))
             return res
         elif eco in ("dotnet", "nuget"):
@@ -41,6 +41,16 @@ class DependencyGraphAnalyzer:
                     if p.ecosystem == "python":
                         res.extend(cls.analyze_python(Path(p.abs_path)))
             return res
+        elif eco in ("go", "golang"):
+            return cls.analyze_go(target_path)
+        elif eco in ("java", "maven", "gradle"):
+            return cls.analyze_java(target_path)
+        elif eco in ("rust", "cargo", "crates.io"):
+            return cls.analyze_rust(target_path)
+        elif eco in ("ruby", "rubygems"):
+            return cls.analyze_ruby(target_path)
+        elif eco in ("php", "composer", "packagist"):
+            return cls.analyze_php(target_path)
         return []
 
     @classmethod
@@ -358,3 +368,127 @@ class DependencyGraphAnalyzer:
                 pass
 
         return list(results.values())
+
+    @classmethod
+    def analyze_go(cls, repo_path: Path) -> list[DiscoveredDependency]:
+        """Extract direct and indirect modules from go.mod."""
+        from amstralift.adapters.go import parse_go_mod_requires
+
+        go_mod = repo_path / "go.mod"
+        if not go_mod.is_file():
+            return []
+        out: list[DiscoveredDependency] = []
+        for mod, ver, is_indirect in parse_go_mod_requires(go_mod.read_text(encoding="utf-8", errors="ignore")):
+            out.append(
+                DiscoveredDependency(
+                    package_name=mod,
+                    version=ver.lstrip("v"),
+                    is_direct=not is_indirect,
+                    introduced_by=[],
+                    manifest_file="go.mod",
+                    ecosystem="go",
+                )
+            )
+        return out
+
+    @classmethod
+    def analyze_java(cls, repo_path: Path) -> list[DiscoveredDependency]:
+        """Extract Maven and Gradle dependencies for OSV scanning."""
+        from amstralift.adapters.java import JavaAdapter
+
+        manifest = "pom.xml" if (repo_path / "pom.xml").is_file() else "build.gradle"
+        deps = JavaAdapter().get_declared_dependencies(repo_path)
+        return [
+            DiscoveredDependency(
+                package_name=coord,
+                version=ver,
+                is_direct=True,
+                introduced_by=[],
+                manifest_file=manifest,
+                ecosystem="java",
+            )
+            for coord, ver in sorted(deps.items())
+        ]
+
+    @classmethod
+    def analyze_rust(cls, repo_path: Path) -> list[DiscoveredDependency]:
+        """Extract Rust dependencies from Cargo.toml and Cargo.lock."""
+        from amstralift.adapters.rust import RustAdapter
+
+        direct = RustAdapter().get_declared_dependencies(repo_path)
+        results: dict[str, DiscoveredDependency] = {
+            name: DiscoveredDependency(
+                package_name=name,
+                version=ver,
+                is_direct=True,
+                introduced_by=[],
+                manifest_file="Cargo.toml",
+                ecosystem="rust",
+            )
+            for name, ver in direct.items()
+        }
+        cargo_lock = repo_path / "Cargo.lock"
+        if cargo_lock.is_file():
+            try:
+                try:
+                    import tomllib
+                except ImportError:
+                    import tomli as tomllib  # type: ignore
+                doc = tomllib.loads(cargo_lock.read_text(encoding="utf-8", errors="ignore"))
+                for pkg in doc.get("package", []):
+                    if isinstance(pkg, dict) and pkg.get("name") and pkg.get("version"):
+                        pname, pver = str(pkg["name"]), str(pkg["version"])
+                        if pname not in results:
+                            results[pname] = DiscoveredDependency(
+                                package_name=pname,
+                                version=pver,
+                                is_direct=False,
+                                introduced_by=[],
+                                manifest_file="Cargo.lock",
+                                ecosystem="rust",
+                            )
+            except Exception:
+                pass
+        return list(results.values())
+
+    @classmethod
+    def analyze_ruby(cls, repo_path: Path) -> list[DiscoveredDependency]:
+        """Extract Ruby gems from Gemfile and Gemfile.lock."""
+        from amstralift.adapters.ruby import RubyAdapter
+        from amstralift.core.resolved_versions import extract_ruby_resolved_versions
+
+        direct = RubyAdapter().get_declared_dependencies(repo_path)
+        locked = extract_ruby_resolved_versions(repo_path)
+        all_names = sorted(set(direct.keys()) | set(locked.keys()))
+        return [
+            DiscoveredDependency(
+                package_name=name,
+                version=locked.get(name) or direct.get(name, "*"),
+                is_direct=name in direct,
+                introduced_by=[],
+                manifest_file="Gemfile.lock" if name in locked else "Gemfile",
+                ecosystem="ruby",
+            )
+            for name in all_names
+        ]
+
+    @classmethod
+    def analyze_php(cls, repo_path: Path) -> list[DiscoveredDependency]:
+        """Extract Composer packages from composer.json and composer.lock."""
+        from amstralift.adapters.php import PhpAdapter
+        from amstralift.core.resolved_versions import extract_php_resolved_versions
+
+        direct = PhpAdapter().get_declared_dependencies(repo_path)
+        locked = extract_php_resolved_versions(repo_path)
+        all_names = sorted(set(direct.keys()) | set(locked.keys()))
+        return [
+            DiscoveredDependency(
+                package_name=name,
+                version=locked.get(name) or direct.get(name, "*"),
+                is_direct=name in direct,
+                introduced_by=[],
+                manifest_file="composer.lock" if name in locked else "composer.json",
+                ecosystem="php",
+            )
+            for name in all_names
+        ]

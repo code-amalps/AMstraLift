@@ -68,6 +68,10 @@ def detect_repository_status(target_path: Path) -> dict[str, Any]:
                 root_ecosystem = "angular"
             elif "react" in deps or "react-dom" in deps:
                 root_ecosystem = "react"
+            elif not (data.get("private") and "workspaces" in data and not deps) and (
+                deps or data.get("scripts") or data.get("main") or data.get("type")
+            ):
+                root_ecosystem = "nodejs"
         except Exception:
             pass
 
@@ -76,6 +80,20 @@ def detect_repository_status(target_path: Path) -> dict[str, Any]:
             root_ecosystem = "dotnet"
         elif (target_path / "pyproject.toml").is_file() or (target_path / "requirements.txt").is_file():
             root_ecosystem = "python"
+        elif (target_path / "go.mod").is_file():
+            root_ecosystem = "go"
+        elif (
+            (target_path / "pom.xml").is_file()
+            or (target_path / "build.gradle").is_file()
+            or (target_path / "build.gradle.kts").is_file()
+        ):
+            root_ecosystem = "java"
+        elif (target_path / "Cargo.toml").is_file():
+            root_ecosystem = "rust"
+        elif (target_path / "Gemfile").is_file():
+            root_ecosystem = "ruby"
+        elif (target_path / "composer.json").is_file():
+            root_ecosystem = "php"
 
     # Deep scan for subprojects in subdirectories (up to 5 levels)
     subprojects: list[DiscoveredProject] = []
@@ -362,6 +380,68 @@ if __name__ == "__main__":
             encoding="utf-8",
         )
         created_files.append("main.py")
+
+    elif eco_clean in ("nodejs", "node", "vue"):
+        pkg_file = target_path / "package.json"
+        pkg_file.write_text(
+            json.dumps(
+                {
+                    "name": "amstralift-node-starter",
+                    "version": "1.0.0",
+                    "type": "module",
+                    "scripts": {"build": "tsc --noEmit", "test": "node --test"},
+                    "dependencies": {"express": "^4.18.2"},
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        created_files.append("package.json")
+
+    elif eco_clean in ("go", "golang"):
+        (target_path / "go.mod").write_text(
+            "module example.com/amstralift-starter\n\ngo 1.22\n",
+            encoding="utf-8",
+        )
+        (target_path / "main.go").write_text(
+            'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("AMstraLift Go Starter")\n}\n',
+            encoding="utf-8",
+        )
+        created_files.extend(["go.mod", "main.go"])
+
+    elif eco_clean in ("java", "maven", "gradle"):
+        (target_path / "pom.xml").write_text(
+            "<project>\n"
+            "  <modelVersion>4.0.0</modelVersion>\n"
+            "  <groupId>com.amstralift</groupId>\n"
+            "  <artifactId>starter-app</artifactId>\n"
+            "  <version>1.0.0</version>\n"
+            "</project>\n",
+            encoding="utf-8",
+        )
+        created_files.append("pom.xml")
+
+    elif eco_clean in ("rust", "cargo"):
+        (target_path / "Cargo.toml").write_text(
+            '[package]\nname = "amstralift-starter"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n',
+            encoding="utf-8",
+        )
+        src_dir = target_path / "src"
+        src_dir.mkdir(parents=True, exist_ok=True)
+        (src_dir / "main.rs").write_text('fn main() {\n    println!("AMstraLift Rust Starter");\n}\n', encoding="utf-8")
+        created_files.extend(["Cargo.toml", "src/main.rs"])
+
+    elif eco_clean in ("ruby", "rubygems"):
+        (target_path / "Gemfile").write_text('source "https://rubygems.org"\n', encoding="utf-8")
+        created_files.append("Gemfile")
+
+    elif eco_clean in ("php", "composer"):
+        (target_path / "composer.json").write_text(
+            json.dumps({"name": "amstralift/starter", "require": {"php": "^8.2"}}, indent=4) + "\n",
+            encoding="utf-8",
+        )
+        created_files.append("composer.json")
 
     # 4. Commit starter files
     run_git(["add", "."], cwd=target_path)

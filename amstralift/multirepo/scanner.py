@@ -181,6 +181,13 @@ class FleetScanner:
             or (directory / "pyproject.toml").is_file()
             or (directory / "requirements.txt").is_file()
             or (directory / "setup.py").is_file()
+            or (directory / "go.mod").is_file()
+            or (directory / "pom.xml").is_file()
+            or (directory / "build.gradle").is_file()
+            or (directory / "build.gradle.kts").is_file()
+            or (directory / "Cargo.toml").is_file()
+            or (directory / "Gemfile").is_file()
+            or (directory / "composer.json").is_file()
         )
 
     @classmethod
@@ -220,6 +227,32 @@ class FleetScanner:
             if any(part in cls.EXCLUDED_DIRS for part in req_path.parts):
                 continue
             cls._extract_python_requirements_data(req_path, repo_dir, imports)
+
+        # 4. Inspect Go, Java, Rust, Ruby, PHP manifests
+        for go_mod in repo_dir.glob("**/go.mod"):
+            if any(part in cls.EXCLUDED_DIRS for part in go_mod.parts):
+                continue
+            cls._extract_go_data(go_mod, repo_dir, exports, imports)
+
+        for pom_file in repo_dir.glob("**/pom.xml"):
+            if any(part in cls.EXCLUDED_DIRS for part in pom_file.parts):
+                continue
+            cls._extract_maven_data(pom_file, repo_dir, exports, imports)
+
+        for cargo_file in repo_dir.glob("**/Cargo.toml"):
+            if any(part in cls.EXCLUDED_DIRS for part in cargo_file.parts):
+                continue
+            cls._extract_rust_data(cargo_file, repo_dir, exports, imports)
+
+        for gemfile in repo_dir.glob("**/Gemfile"):
+            if any(part in cls.EXCLUDED_DIRS for part in gemfile.parts):
+                continue
+            cls._extract_ruby_data(gemfile, exports, imports)
+
+        for composer_file in repo_dir.glob("**/composer.json"):
+            if any(part in cls.EXCLUDED_DIRS for part in composer_file.parts):
+                continue
+            cls._extract_php_data(composer_file, repo_dir, exports, imports)
 
         # Determine primary ecosystem and framework version
         ecosystems = topo.ecosystems if topo.ecosystems else ["unknown"]
@@ -276,9 +309,9 @@ class FleetScanner:
             name = data.get("name")
             ver = data.get("version")
 
-            # Determine ecosystem (angular, react, node)
+            # Determine ecosystem (angular, react, nodejs)
             all_deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
-            eco = "angular" if "@angular/core" in all_deps else ("react" if "react" in all_deps else "node")
+            eco = "angular" if "@angular/core" in all_deps else ("react" if "react" in all_deps else "nodejs")
 
             if name:
                 exports.append(
@@ -499,3 +532,137 @@ class FleetScanner:
         # Sort dependencies deterministically
         dependencies.sort(key=lambda d: (d.provider_repo_id, d.consumer_repo_id, d.package_name))
         return dependencies
+
+    @classmethod
+    def _extract_go_data(
+        cls,
+        go_mod: Path,
+        repo_dir: Path,
+        exports: list[PackageExport],
+        imports: list[PackageImport],
+    ) -> None:
+        from amstralift.adapters.go import parse_go_mod_requires
+
+        try:
+            text = go_mod.read_text(encoding="utf-8", errors="ignore")
+            rel = str(go_mod.relative_to(repo_dir)).replace("\\", "/")
+            mod_m = re.search(r"^\s*module\s+(\S+)", text, re.MULTILINE)
+            if mod_m:
+                exports.append(
+                    PackageExport(package_name=mod_m.group(1), version=None, ecosystem="go", manifest_path=rel)
+                )
+            for mod, ver, _ in parse_go_mod_requires(text):
+                imports.append(PackageImport(package_name=mod, version_spec=ver, ecosystem="go", is_dev=False))
+        except Exception:
+            pass
+
+    @classmethod
+    def _extract_maven_data(
+        cls,
+        pom_file: Path,
+        repo_dir: Path,
+        exports: list[PackageExport],
+        imports: list[PackageImport],
+    ) -> None:
+        from amstralift.adapters.java import parse_maven_dependencies
+
+        try:
+            text = pom_file.read_text(encoding="utf-8", errors="ignore")
+            rel = str(pom_file.relative_to(repo_dir)).replace("\\", "/")
+            root = ET.fromstring(text)
+            gid = aid = ""
+            for child in root:
+                tag = child.tag.split("}", 1)[-1]
+                if tag == "groupId" and child.text:
+                    gid = child.text.strip()
+                elif tag == "artifactId" and child.text:
+                    aid = child.text.strip()
+            if gid and aid:
+                exports.append(
+                    PackageExport(package_name=f"{gid}:{aid}", version=None, ecosystem="java", manifest_path=rel)
+                )
+            for coord, ver, scope in parse_maven_dependencies(text):
+                imports.append(
+                    PackageImport(
+                        package_name=coord,
+                        version_spec=ver,
+                        ecosystem="java",
+                        is_dev=(scope == "test"),
+                    )
+                )
+        except Exception:
+            pass
+
+    @classmethod
+    def _extract_rust_data(
+        cls,
+        cargo_file: Path,
+        repo_dir: Path,
+        exports: list[PackageExport],
+        imports: list[PackageImport],
+    ) -> None:
+        try:
+            try:
+                import tomllib
+            except ImportError:
+                import tomli as tomllib  # type: ignore
+            doc = tomllib.loads(cargo_file.read_text(encoding="utf-8", errors="ignore"))
+            rel = str(cargo_file.relative_to(repo_dir)).replace("\\", "/")
+            pkg = doc.get("package") or {}
+            if isinstance(pkg, dict) and pkg.get("name"):
+                exports.append(
+                    PackageExport(
+                        package_name=str(pkg["name"]),
+                        version=str(pkg["version"]) if pkg.get("version") else None,
+                        ecosystem="rust",
+                        manifest_path=rel,
+                    )
+                )
+            for section, is_dev in (("dependencies", False), ("dev-dependencies", True)):
+                for name, spec in (doc.get(section) or {}).items():
+                    ver = spec if isinstance(spec, str) else (spec.get("version", "*") if isinstance(spec, dict) else "*")
+                    imports.append(PackageImport(package_name=name, version_spec=str(ver), ecosystem="rust", is_dev=is_dev))
+        except Exception:
+            pass
+
+    @classmethod
+    def _extract_ruby_data(
+        cls,
+        gemfile: Path,
+        exports: list[PackageExport],
+        imports: list[PackageImport],
+    ) -> None:
+        from amstralift.adapters.ruby import parse_gemfile_entries
+
+        try:
+            for gname, ver in parse_gemfile_entries(gemfile.read_text(encoding="utf-8", errors="ignore")):
+                imports.append(PackageImport(package_name=gname, version_spec=ver, ecosystem="ruby", is_dev=False))
+        except Exception:
+            pass
+
+    @classmethod
+    def _extract_php_data(
+        cls,
+        composer_file: Path,
+        repo_dir: Path,
+        exports: list[PackageExport],
+        imports: list[PackageImport],
+    ) -> None:
+        try:
+            data = json.loads(composer_file.read_text(encoding="utf-8", errors="ignore"))
+            rel = str(composer_file.relative_to(repo_dir)).replace("\\", "/")
+            if data.get("name"):
+                exports.append(
+                    PackageExport(
+                        package_name=str(data["name"]),
+                        version=str(data["version"]) if data.get("version") else None,
+                        ecosystem="php",
+                        manifest_path=rel,
+                    )
+                )
+            for section, is_dev in (("require", False), ("require-dev", True)):
+                for pkg, ver in (data.get(section) or {}).items():
+                    if pkg != "php" and not pkg.startswith(("ext-", "lib-")):
+                        imports.append(PackageImport(package_name=pkg, version_spec=str(ver), ecosystem="php", is_dev=is_dev))
+        except Exception:
+            pass

@@ -25,11 +25,27 @@ OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 ECOSYSTEM_MAP = {
     "angular": "npm",
     "react": "npm",
+    "nodejs": "npm",
+    "node": "npm",
+    "vue": "npm",
     "npm": "npm",
     "dotnet": "NuGet",
     "nuget": "NuGet",
     "python": "PyPI",
     "pypi": "PyPI",
+    "go": "Go",
+    "golang": "Go",
+    "java": "Maven",
+    "maven": "Maven",
+    "gradle": "Maven",
+    "rust": "crates.io",
+    "cargo": "crates.io",
+    "crates.io": "crates.io",
+    "ruby": "RubyGems",
+    "rubygems": "RubyGems",
+    "php": "Packagist",
+    "composer": "Packagist",
+    "packagist": "Packagist",
 }
 
 SEVERITY_RANK: dict[VulnerabilitySeverity, int] = {

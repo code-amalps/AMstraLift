@@ -43,9 +43,15 @@ class ApprovalEvaluator:
         triggers: list[ApprovalTrigger] = []
         is_blocked = False
 
+        from amstralift.core.models import parse_ecosystem_major_version
+
         # 1. Trigger: Major Version Jump >= 2
-        curr_maj = cls._parse_major(plan.current_version)
-        target_maj = cls._parse_major(plan.target_version)
+        target_maj = plan.target_major or cls._parse_major(plan.target_version)
+        curr_maj = parse_ecosystem_major_version(
+            plan.current_version,
+            plan.ecosystem,
+            target_major=target_maj,
+        )
         if curr_maj is not None and target_maj is not None:
             jump = target_maj - curr_maj
             if jump >= 2:
