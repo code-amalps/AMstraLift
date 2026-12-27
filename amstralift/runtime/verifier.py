@@ -170,7 +170,7 @@ class SubprocessSandboxDeployment:
             args,
             cwd=self.cwd,
             env=env,
-            stdout=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
         )
@@ -185,7 +185,8 @@ class SubprocessSandboxDeployment:
                     f"Sandbox service exited early (code {self.process.returncode}): {stderr.strip()}"
                 )
             try:
-                resp = httpx.get(url, timeout=1.0)
+                with httpx.Client(trust_env=False, timeout=httpx.Timeout(2.0, connect=1.0)) as hc:
+                    resp = hc.get(url)
                 if resp.status_code < 500:
                     return self
             except Exception as exc:
@@ -423,9 +424,11 @@ class RuntimeVerifier:
         timeout_seconds: float = 10.0,
     ) -> RuntimeVerificationReport:
         """Execute synthetic probes against two live HTTP base URLs."""
+        use_env_b = "127.0.0.1" not in before_url and "localhost" not in before_url
+        use_env_a = "127.0.0.1" not in after_url and "localhost" not in after_url
         with (
-            httpx.Client(base_url=before_url.rstrip("/"), timeout=timeout_seconds) as b_client,
-            httpx.Client(base_url=after_url.rstrip("/"), timeout=timeout_seconds) as a_client,
+            httpx.Client(base_url=before_url.rstrip("/"), timeout=timeout_seconds, trust_env=use_env_b) as b_client,
+            httpx.Client(base_url=after_url.rstrip("/"), timeout=timeout_seconds, trust_env=use_env_a) as a_client,
         ):
             b_tel = cls.run_probes_against_client(b_client, probes)
             a_tel = cls.run_probes_against_client(a_client, probes)

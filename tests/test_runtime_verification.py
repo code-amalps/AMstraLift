@@ -80,7 +80,7 @@ def test_runtime_sandbox_subprocess_e2e_and_cli(tmp_path: Path):
     after_dir.mkdir()
 
     server_script = """
-import http.server, json, os, sys
+import http.server, json, os
 port = int(os.environ["PORT"])
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -88,14 +88,19 @@ class H(http.server.BaseHTTPRequestHandler):
             body = json.dumps({"ok": True, "version": "1"}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
+            self.wfile.flush()
         else:
             self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
             self.end_headers()
     def log_message(self, *args):
         pass
-http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
+http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
 """
     (before_dir / "srv.py").write_text(server_script, encoding="utf-8")
     (after_dir / "srv.py").write_text(server_script, encoding="utf-8")
