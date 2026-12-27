@@ -261,6 +261,12 @@ We believe in being 100% transparent about what the codebase can demonstrably do
 | **.NET** | ✔️ `.csproj` & `Directory.Build.props` | ✔️ NuGet + Central Package Mgmt (CPM) | ⚠️ Delegates to `dotnet format` (style, whitespace, analyzers) | ✔️ `dotnet build` | ✔️ `dotnet test` | ✔️ NuGet pin overrides | **Beta** (Requires .NET SDK) |
 | **Python** | ✔️ `requirements.txt` & `pyproject.toml` | ✔️ PyPI stable releases | ⚠️ Delegates to `ruff` / `pyupgrade` when installed | ✔️ Syntax & imports check | ✔️ `pytest` | ✔️ Pinned dependency updates | **Beta** (Requires Python runtime) |
 | **React** | ✔️ `package.json` (React/Next.js) | ✔️ npm registry stable | ⚠️ Updates JSX transform (`react-jsx`), runs `eslint --fix` | ✔️ `npm run build` | ✔️ `npm test` | ✔️ Direct & transitive npm overrides | **Alpha** (No class $\to$ hook refactoring) |
+| **Go** | ✔️ `go.mod` / `go.sum` | ✔️ `proxy.golang.org` stable tags | ⚠️ P16/P27 `go fmt`/`vet` & `ioutil` pattern mining | ✔️ `go build ./...` | ✔️ `go test ./...` | ✔️ OSV `Go` scan & module bumps | **Alpha** (Requires Go toolchain) |
+| **Java** | ✔️ `pom.xml` / `build.gradle*` | ✔️ Maven Central metadata | ⚠️ P16/P27 JUnit 4 $\to$ 5 pattern mining | ✔️ `mvn`/`gradle` compile | ✔️ `mvn`/`gradle` test | ✔️ OSV `Maven` scan & coordinate updates | **Alpha** (Requires JDK + Maven/Gradle) |
+| **Rust** | ✔️ `Cargo.toml` / `Cargo.lock` | ✔️ `crates.io` non-yanked stable | ⚠️ P16/P27 `clippy`/`rustfmt` & `try!` pattern mining | ✔️ `cargo check` | ✔️ `cargo test` | ✔️ OSV `crates.io` scan & Cargo bumps | **Alpha** (Requires Rust/Cargo toolchain) |
+| **Node.js / TS / Vue** | ✔️ `package.json` (non-Angular/React) | ✔️ npm registry stable | ⚠️ P16/P27 ESM/CommonJS & ESLint flat config | ✔️ `npm run build` | ✔️ `npm run test` | ✔️ Direct & transitive npm overrides | **Alpha** (Requires Node/npm) |
+| **Ruby** | ✔️ `Gemfile` / `Gemfile.lock` | ✔️ `rubygems.org` stable gems | ⚠️ P16/P27 `rubocop` & `URI.escape` mining | ✔️ `bundle check` | ✔️ `rspec` / `rake test` | ✔️ OSV `RubyGems` scan & Gemfile updates | **Alpha** (Requires Ruby/Bundler) |
+| **PHP** | ✔️ `composer.json` / `composer.lock` | ✔️ Packagist v2 stable releases | ⚠️ P16/P27 PSR-12 & removed `mysql_*` mining | ✔️ `composer validate` | ✔️ `composer test` / `phpunit` | ✔️ OSV `Packagist` scan & Composer updates | **Alpha** (Requires PHP/Composer) |
 
 > **Angular Version Support Policy:** AMstraLift supports modern Angular from v12 through v18 (highest version tested end-to-end: Angular 18.2; Angular 19+ in active preview tracking). Migrations are applied incrementally one major version at a time (e.g. 15 $\to$ 16 $\to$ 17 $\to$ 18) to ensure every intermediate version compiles and passes tests before advancing. Legacy AngularJS 1.x is not supported.
 
@@ -482,10 +488,12 @@ uv run pytest
 ```
 
 ```text
-======================= 532 passed =======================
+======================= 540 passed =======================
 ```
 
 Key test suites included in the repository:
+- `tests/test_expanded_adapters.py` — Go, Java (Maven/Gradle), Rust (Cargo), Node.js/TS/Vue, Ruby, and PHP adapters, OSV/dep graphs, Monorepo/Fleet scanning, Docker updates, and scaffolding
+- `tests/test_expanded_intelligence.py` — P16 Graph, P17 Planner, P27 Pattern Mining, P29 Universal Semantic Model, and P30 Agent across Go, Java, Rust, Node.js, Ruby, and PHP
 - `tests/test_autonomous_agent.py` — Autonomous Modernization Agent orchestration, custom `ReasoningBackend`, P20 policy blocks, P23 human approval pause, and P24 provenance emission (P30)
 - `tests/test_universal_semantic_model.py` — Universal Software Contract Model extraction across 6 languages (Angular, React, Python, .NET, Java, Go) and cross-repo contract diffing (P29)
 - `tests/test_self_learning_library.py` — Corpus ingestion, P27 rule extraction, fixture/negative-control regression validation, HMAC human sign-off, and governance bypass blocks (P28)

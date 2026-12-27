@@ -5,6 +5,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Multi-Language Ecosystem Expansion (10 Full-Stack Ecosystems — Go, Java, Rust, Node.js/TypeScript/Vue, Ruby, PHP)**:
+  - **Stage A Execution & Registry Adapters (`amstralift.adapters`)**: Added `GoAdapter` (`go.mod`/`go.sum`, `proxy.golang.org`, `go build`/`test`/`vet`), `JavaAdapter` (`pom.xml` + `build.gradle(.kts)`, Maven Central, `mvn`/`gradle`), `RustAdapter` (`Cargo.toml`/`Cargo.lock`, `crates.io`, `cargo check`/`test`/`clippy`), `NodejsAdapter` (generic Node.js/Express/NestJS/Vue/TS projects via npm), `RubyAdapter` (`Gemfile`/`Gemfile.lock`, `rubygems.org`, Bundler/RSpec), and `PhpAdapter` (`composer.json`/`composer.lock`, Packagist, Composer/PHPUnit), powered by shared helpers in `amstralift/adapters/_common.py`.
+  - **OSV CVE Remediation, Resolved Versions & Security Diffs**: Extended `OSVClient.ECOSYSTEM_MAP` (`Go`, `Maven`, `crates.io`, `RubyGems`, `Packagist`, `npm`), `DependencyGraphAnalyzer`, `RemediationPlanGenerator`, `capture_resolved_versions`, `DockerfileUpdater`, and `classify_migration_diff` manifest/source rules across all 10 ecosystems.
+  - **Monorepo, Multi-Repo Fleet, Scaffolding & Intelligence Pipeline**: Updated `UpgradeOrchestrator`, `MonorepoScanner`, `FleetScanner`, `scaffold_starter_project`, P16 `TransformationGraph`, P17 `ModernizationPlanner` / `RepoAnalyzer`, P27 `PatternMiningEngine`, and P29 `UniversalSemanticExtractor` (`amstralift usm`) to support all 10 ecosystems end-to-end.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
