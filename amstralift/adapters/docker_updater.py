@@ -357,6 +357,26 @@ class DockerfileUpdater:
                 if ver_match:
                     return _resolve_python_tag(image, old_tag, ver_match.group(1))
 
+        if ecosystem_lower in ("nodejs", "node", "vue"):
+            if image.lower() != "node":
+                return None
+            major_m = _re.search(r"(\d+)", str(target_version))
+            return _resolve_node_tag(image, old_tag, int(major_m.group(1)) if major_m else 22)
+
+        _simple_base_map: dict[str, tuple[str, ...]] = {
+            "go": ("golang", "go"),
+            "rust": ("rust",),
+            "ruby": ("ruby",),
+            "php": ("php",),
+            "java": ("eclipse-temurin", "openjdk", "maven", "gradle"),
+        }
+        expected_images = _simple_base_map.get(ecosystem_lower)
+        if expected_images and image.lower() in expected_images:
+            tag_m = _re.match(r"^([0-9]+(?:\.[0-9]+)?)(.*)$", old_tag)
+            if tag_m:
+                suffix = tag_m.group(2) or ""
+                return f"{target_version}{suffix}"
+
         return None
 
     @staticmethod
