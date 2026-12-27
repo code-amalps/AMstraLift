@@ -55,6 +55,7 @@ def suppress_console_for_gui() -> None:
             "approval",
             "provenance",
             "risk",
+            "runtime",
         }
         if any(a in cli_commands for a in args):
             return
@@ -3085,6 +3086,198 @@ def risk_assess_cmd(
                 f.file_path or "-",
             )
         console.print(table)
+
+
+runtime_app = typer.Typer(
+    name="runtime",
+    help="Runtime Verification & Behavioral Equivalence under Synthetic Workloads (P26).",
+    no_args_is_help=True,
+)
+app.add_typer(runtime_app, name="runtime")
+
+
+@runtime_app.command("probes")
+def runtime_probes_cmd(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", "-r", help="Repository directory to discover HTTP route probes from."),
+    ] = Path("."),
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output discovered ProbeRequest specs as raw JSON."),
+    ] = False,
+):
+    """Discover deterministic synthetic HTTP probes from repository endpoints (P26)."""
+    import json
+
+    from rich.table import Table
+
+    from amstralift.runtime import SyntheticTrafficGenerator
+
+    if not repo.is_dir():
+        console.print(f"[bold red]✖ Error:[/bold red] Target directory does not exist: {repo.resolve()}")
+        raise typer.Exit(code=1)
+
+    probes = SyntheticTrafficGenerator.discover_probes(repo)
+    if as_json:
+        typer.echo(json.dumps([p.model_dump() for p in probes], indent=2))
+        return
+
+    table = Table(
+        title=f"Discovered Synthetic Runtime Probes ({len(probes)}) — Engineered by Amal P S",
+        header_style="bold cyan",
+        border_style="dim",
+    )
+    table.add_column("Name", style="white")
+    table.add_column("Method", style="magenta")
+    table.add_column("Path", style="cyan")
+    table.add_column("Max Latency Drift (ms)", style="dim")
+    for p in probes:
+        table.add_row(p.name, p.method, p.path, str(p.max_latency_regression_ms or "-"))
+    console.print(table)
+
+
+@runtime_app.command("verify")
+def runtime_verify_cmd(
+    before_url: Annotated[
+        Optional[str],
+        typer.Option("--before-url", help="Base URL of pre-modernization service."),
+    ] = None,
+    after_url: Annotated[
+        Optional[str],
+        typer.Option("--after-url", help="Base URL of post-modernization service."),
+    ] = None,
+    before_cmd: Annotated[
+        Optional[str],
+        typer.Option("--before-cmd", help="Command to start pre-modernization sandbox service."),
+    ] = None,
+    after_cmd: Annotated[
+        Optional[str],
+        typer.Option("--after-cmd", help="Command to start post-modernization sandbox service."),
+    ] = None,
+    before_dir: Annotated[
+        Path,
+        typer.Option("--before-dir", help="Working directory for pre-modernization sandbox."),
+    ] = Path("."),
+    after_dir: Annotated[
+        Path,
+        typer.Option("--after-dir", help="Working directory for post-modernization sandbox."),
+    ] = Path("."),
+    probes_file: Annotated[
+        Optional[Path],
+        typer.Option("--probes", "-p", help="YAML/JSON file containing synthetic probes."),
+    ] = None,
+    health_path: Annotated[
+        str,
+        typer.Option("--health-path", help="Health check path used when polling sandbox startup."),
+    ] = "/",
+    startup_timeout: Annotated[
+        float,
+        typer.Option("--startup-timeout", help="Maximum seconds to wait for each sandbox startup."),
+    ] = 15.0,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output RuntimeVerificationReport as raw JSON."),
+    ] = False,
+):
+    """Verify runtime behavioral equivalence between pre- and post-upgrade deployments (P26)."""
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from amstralift.runtime import (
+        ProbeComparisonStatus,
+        RuntimeEquivalenceVerdict,
+        RuntimeVerifier,
+        SyntheticTrafficGenerator,
+    )
+
+    if probes_file is not None:
+        try:
+            probes = SyntheticTrafficGenerator.load_probes(probes_file)
+        except Exception as exc:
+            console.print(f"[bold red]✖ Error loading probes:[/bold red] {exc}")
+            raise typer.Exit(code=1) from exc
+    else:
+        probe_root = after_dir if after_dir.is_dir() else Path(".")
+        probes = SyntheticTrafficGenerator.discover_probes(probe_root)
+
+    try:
+        if before_url and after_url:
+            report = RuntimeVerifier.verify_urls(before_url, after_url, probes)
+        elif before_cmd and after_cmd:
+            report = RuntimeVerifier.verify_sandbox_commands(
+                before_cmd=before_cmd,
+                before_cwd=before_dir,
+                after_cmd=after_cmd,
+                after_cwd=after_dir,
+                probes=probes,
+                health_path=health_path,
+                startup_timeout_seconds=startup_timeout,
+            )
+        else:
+            console.print(
+                "[bold red]✖ Error:[/bold red] Provide either (--before-url and --after-url) "
+                "or (--before-cmd and --after-cmd)."
+            )
+            raise typer.Exit(code=2)
+    except Exception as exc:
+        import json as _json
+
+        if as_json:
+            typer.echo(_json.dumps({"verdict": "error", "error": str(exc)}))
+        else:
+            console.print(f"[bold red]✖ Runtime verification failed:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+    else:
+        v_colors = {
+            RuntimeEquivalenceVerdict.EQUIVALENT: "green",
+            RuntimeEquivalenceVerdict.EQUIVALENT_WITH_DRIFT: "yellow",
+            RuntimeEquivalenceVerdict.DIVERGENT: "bold red",
+            RuntimeEquivalenceVerdict.ERROR: "bold red",
+        }
+        vc = v_colors.get(report.verdict, "white")
+        console.print(
+            Panel(
+                f"[bold]Verdict:[/bold] [{vc}]{report.verdict.value.upper()}[/{vc}]\n"
+                f"[bold]Probes Executed:[/bold] {report.probes_executed} "
+                f"(Equivalent: [green]{report.equivalent_count}[/green], "
+                f"Divergent: [red]{report.divergent_count}[/red])\n"
+                f"[bold]Mean Latency:[/bold] before={report.mean_before_latency_ms:.2f}ms, "
+                f"after={report.mean_after_latency_ms:.2f}ms\n"
+                f"[bold]Summary:[/bold] {report.summary}",
+                title="Runtime Behavioral Equivalence Report (P26) — Engineered by Amal P S",
+                border_style=vc.replace("bold ", ""),
+            )
+        )
+        if report.comparisons:
+            table = Table(
+                title=f"Probe Comparisons ({len(report.comparisons)})",
+                header_style="bold cyan",
+                border_style="dim",
+            )
+            table.add_column("Probe", style="white")
+            table.add_column("Status", style="cyan")
+            table.add_column("Before/After", style="magenta")
+            table.add_column("Latency Delta", style="dim")
+            table.add_column("Details", style="white")
+            for comp in report.comparisons:
+                c = "green" if comp.verdict == ProbeComparisonStatus.EQUIVALENT else "red"
+                if comp.verdict == ProbeComparisonStatus.LATENCY_DRIFT:
+                    c = "yellow"
+                table.add_row(
+                    comp.probe_name,
+                    f"[{c}]{comp.verdict.value}[/{c}]",
+                    f"{comp.before_status}/{comp.after_status}",
+                    f"{comp.latency_delta_ms:+.2f}ms",
+                    comp.details or "-",
+                )
+            console.print(table)
+
+    if report.verdict in (RuntimeEquivalenceVerdict.DIVERGENT, RuntimeEquivalenceVerdict.ERROR):
+        raise typer.Exit(code=1)
 
 
 @app.command()
