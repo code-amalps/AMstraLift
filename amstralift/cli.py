@@ -59,6 +59,7 @@ def suppress_console_for_gui() -> None:
             "usm",
             "semantic",
             "discover",
+            "learn",
         }
         if any(a in cli_commands for a in args):
             return
@@ -3496,6 +3497,194 @@ def discover_scan_cmd(
                 cand.status.value,
             )
         console.print(table)
+
+
+learn_app = typer.Typer(
+    name="learn",
+    help="Self-Learning Transformation Library & Human Approval Gate (P28).",
+    no_args_is_help=True,
+)
+app.add_typer(learn_app, name="learn")
+
+
+@learn_app.command("ingest")
+def learn_ingest_cmd(
+    bundle: Annotated[Path, typer.Option("--bundle", "-b", help="Path to EvidenceBundle JSON file.")],
+    directory: Annotated[Path, typer.Option("--directory", "-d", help="Workspace root holding .amstralift/corpus/.")] = Path("."),
+    repo_name: Annotated[Optional[str], typer.Option("--repo-name", help="Override repository name.")] = None,
+    ecosystem: Annotated[Optional[str], typer.Option("--ecosystem", help="Override ecosystem.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Output CorpusEntry as JSON.")] = False,
+):
+    """Ingest an EvidenceBundle JSON into `.amstralift/corpus/` for offline pattern learning (P28)."""
+    from amstralift.learning import CorpusStore
+
+    try:
+        entry = CorpusStore.ingest_bundle(
+            directory,
+            bundle,
+            repo_name=repo_name,
+            ecosystem=ecosystem,
+        )
+    except Exception as exc:
+        console.print(f"[bold red]✖ Ingest failed:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(entry.model_dump_json(indent=2))
+        return
+    console.print(
+        f"[bold green]✔ Ingested corpus entry[/bold green] [cyan]{entry.entry_id}[/cyan] "
+        f"(repo={entry.repo_name}, ecosystem={entry.ecosystem})"
+    )
+
+
+@learn_app.command("extract")
+def learn_extract_cmd(
+    directory: Annotated[Path, typer.Option("--directory", "-d", help="Workspace root holding .amstralift/.")] = Path("."),
+    min_occurrences: Annotated[int, typer.Option("--min-occurrences", help="Minimum pattern occurrences.")] = 2,
+    min_repos: Annotated[int, typer.Option("--min-repos", help="Minimum repository breadth.")] = 2,
+    as_json: Annotated[bool, typer.Option("--json", help="Output candidate rule records as JSON.")] = False,
+):
+    """Extract untrusted CandidateRules from the stored transformation corpus (P28)."""
+    import json
+
+    from amstralift.learning import SelfLearningLibrary
+
+    records = SelfLearningLibrary.extract_candidates(
+        directory,
+        min_occurrences=min_occurrences,
+        min_repos=min_repos,
+    )
+    if as_json:
+        typer.echo(json.dumps([r.model_dump(mode="json") for r in records], indent=2))
+        return
+    console.print(
+        f"[bold cyan]Extracted/Loaded {len(records)} learned rule candidate(s)[/bold cyan] "
+        "(all unpromoted until validated & human-approved)."
+    )
+
+
+@learn_app.command("validate")
+def learn_validate_cmd(
+    rule_id: Annotated[str, typer.Argument(help="Candidate rule ID to validate.")],
+    fixtures_file: Annotated[Path, typer.Option("--fixtures", "-f", help="JSON/YAML file with ValidationFixture items.")],
+    directory: Annotated[Path, typer.Option("--directory", "-d", help="Workspace root holding .amstralift/.")] = Path("."),
+    as_json: Annotated[bool, typer.Option("--json", help="Output RuleValidationResult as JSON.")] = False,
+):
+    """Validate a candidate rule against regression fixtures (P28)."""
+    import yaml
+
+    from amstralift.learning import SelfLearningLibrary, ValidationFixture
+
+    if not fixtures_file.is_file():
+        console.print(f"[bold red]✖ Error:[/bold red] Fixtures file not found: {fixtures_file}")
+        raise typer.Exit(code=1)
+    raw = yaml.safe_load(fixtures_file.read_text(encoding="utf-8"))
+    items = raw.get("fixtures", raw) if isinstance(raw, dict) else raw
+    fixtures = [ValidationFixture.model_validate(item) for item in items]
+
+    try:
+        res = SelfLearningLibrary.validate_candidate(directory, rule_id, fixtures)
+    except Exception as exc:
+        console.print(f"[bold red]✖ Validation error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(res.model_dump_json(indent=2))
+    else:
+        status = "[green]PASSED[/green]" if res.passed else "[red]FAILED[/red]"
+        console.print(f"Rule [cyan]{rule_id}[/cyan] validation: {status} — {res.details}")
+    if not res.passed:
+        raise typer.Exit(code=1)
+
+
+@learn_app.command("approve")
+def learn_approve_cmd(
+    rule_id: Annotated[str, typer.Argument(help="Validated candidate rule ID to approve & promote.")],
+    approver: Annotated[str, typer.Option("--approver", help="Human reviewer identifier.")],
+    rationale: Annotated[str, typer.Option("--rationale", help="Review rationale.")] = "Verified human review",
+    secret: Annotated[Optional[str], typer.Option("--secret", help="Explicit HMAC secret (or AMSTRALIFT_HMAC_SECRET).")] = None,
+    directory: Annotated[Path, typer.Option("--directory", "-d", help="Workspace root holding .amstralift/.")] = Path("."),
+    promote: Annotated[bool, typer.Option("--promote/--no-promote", help="Promote into trusted TransformationNodes.")] = True,
+    as_json: Annotated[bool, typer.Option("--json", help="Output result as JSON.")] = False,
+):
+    """Cryptographically approve and optionally promote a validated candidate rule (P28)."""
+    import json
+
+    from amstralift.learning import SelfLearningLibrary
+
+    try:
+        approval = SelfLearningLibrary.approve_candidate(
+            directory,
+            rule_id,
+            approver=approver,
+            rationale=rationale,
+            secret=secret,
+        )
+        promoted_node = (
+            SelfLearningLibrary.promote_to_trusted(directory, rule_id, secret=secret)
+            if promote
+            else None
+        )
+    except Exception as exc:
+        console.print(f"[bold red]✖ Governance approval blocked:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {
+                    "approval": approval.model_dump(mode="json"),
+                    "promoted_node": promoted_node.model_dump(mode="json") if promoted_node else None,
+                },
+                indent=2,
+            )
+        )
+        return
+    console.print(
+        f"[bold green]✔ Approved rule {rule_id}[/bold green] by [cyan]{approval.approver}[/cyan] "
+        f"(trusted={promoted_node is not None})"
+    )
+
+
+@learn_app.command("list")
+def learn_list_cmd(
+    directory: Annotated[Path, typer.Option("--directory", "-d", help="Workspace root holding .amstralift/.")] = Path("."),
+    trusted_only: Annotated[bool, typer.Option("--trusted-only", help="Show only promoted trusted rules.")] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Output rules as JSON.")] = False,
+):
+    """List candidate and trusted rules in the Self-Learning Transformation Library (P28)."""
+    import json
+
+    from rich.table import Table
+
+    from amstralift.learning import SelfLearningLibrary
+
+    rules = SelfLearningLibrary.list_rules(directory, trusted_only=trusted_only)
+    if as_json:
+        typer.echo(json.dumps([r.model_dump(mode="json") for r in rules], indent=2))
+        return
+
+    table = Table(
+        title=f"Self-Learning Transformation Library ({len(rules)}) — Engineered by Amal P S",
+        header_style="bold cyan",
+        border_style="dim",
+    )
+    table.add_column("Rule ID", style="white")
+    table.add_column("Ecosystem", style="magenta")
+    table.add_column("Status", style="yellow")
+    table.add_column("Validated", style="cyan")
+    table.add_column("Trusted", style="green")
+    for r in rules:
+        val_str = "pass" if r.validation and r.validation.passed else ("fail" if r.validation else "-")
+        table.add_row(
+            r.candidate.rule_id,
+            r.candidate.ecosystem,
+            r.candidate.status.value,
+            val_str,
+            "YES" if r.trusted else "no",
+        )
+    console.print(table)
 
 
 @app.command()
