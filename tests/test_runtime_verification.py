@@ -80,27 +80,37 @@ def test_runtime_sandbox_subprocess_e2e_and_cli(tmp_path: Path):
     after_dir.mkdir()
 
     server_script = """
-import http.server, json, os
+import json, os, socket, socketserver
 port = int(os.environ["PORT"])
-class H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/api/status":
+
+class Handler(socketserver.BaseRequestHandler):
+    def handle(self):
+        data = b""
+        while b"\\r\\n\\r\\n" not in data:
+            chunk = self.request.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        first_line = data.split(b"\\r\\n", 1)[0].decode("ascii", "replace")
+        path = first_line.split(" ")[1] if len(first_line.split(" ")) > 1 else "/"
+        if path == "/api/status":
             body = json.dumps({"ok": True, "version": "1"}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(body)
-            self.wfile.flush()
+            resp = (
+                b"HTTP/1.1 200 OK\\r\\n"
+                b"Content-Type: application/json\\r\\n"
+                + f"Content-Length: {len(body)}\\r\\n".encode()
+                + b"Connection: close\\r\\n\\r\\n"
+                + body
+            )
         else:
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.send_header("Connection", "close")
-            self.end_headers()
-    def log_message(self, *args):
-        pass
-http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+            resp = b"HTTP/1.1 404 Not Found\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+        self.request.sendall(resp)
+
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+Server(("127.0.0.1", port), Handler).serve_forever()
 """
     (before_dir / "srv.py").write_text(server_script, encoding="utf-8")
     (after_dir / "srv.py").write_text(server_script, encoding="utf-8")
@@ -129,6 +139,8 @@ http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
             str(probes_file),
             "--health-path",
             "/api/status",
+            "--startup-timeout",
+            "25",
             "--json",
         ],
     )

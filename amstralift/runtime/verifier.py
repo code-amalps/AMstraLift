@@ -178,25 +178,35 @@ class SubprocessSandboxDeployment:
         deadline = time.monotonic() + self.startup_timeout_seconds
         url = f"{self.base_url}{self.health_path}"
         last_err: Optional[str] = None
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                stderr = self.process.stderr.read() if self.process.stderr else ""
-                raise RuntimeError(
-                    f"Sandbox service exited early (code {self.process.returncode}): {stderr.strip()}"
-                )
-            try:
-                with httpx.Client(trust_env=False, timeout=httpx.Timeout(2.0, connect=1.0)) as hc:
+        with httpx.Client(
+            trust_env=False,
+            proxy=None,
+            timeout=httpx.Timeout(5.0, connect=2.0),
+        ) as hc:
+            while time.monotonic() < deadline:
+                if self.process.poll() is not None:
+                    stderr = self.process.stderr.read() if self.process.stderr else ""
+                    raise RuntimeError(
+                        f"Sandbox service exited early (code {self.process.returncode}): {stderr.strip()}"
+                    )
+                try:
                     resp = hc.get(url)
-                if resp.status_code < 500:
-                    return self
-            except Exception as exc:
-                last_err = str(exc)
-            time.sleep(0.1)
+                    if resp.status_code < 500:
+                        return self
+                except Exception as exc:
+                    last_err = f"{type(exc).__name__}: {exc}"
+                time.sleep(0.1)
 
+        proc_stderr = ""
+        try:
+            if self.process and self.process.poll() is not None and self.process.stderr:
+                proc_stderr = self.process.stderr.read().strip()
+        except Exception:
+            pass
         self.__exit__(None, None, None)
         raise TimeoutError(
             f"Sandbox service did not become ready at {url} within {self.startup_timeout_seconds}s "
-            f"(last error: {last_err})"
+            f"(last error: {last_err}" + (f"; stderr: {proc_stderr}" if proc_stderr else "") + ")"
         )
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
@@ -427,8 +437,18 @@ class RuntimeVerifier:
         use_env_b = "127.0.0.1" not in before_url and "localhost" not in before_url
         use_env_a = "127.0.0.1" not in after_url and "localhost" not in after_url
         with (
-            httpx.Client(base_url=before_url.rstrip("/"), timeout=timeout_seconds, trust_env=use_env_b) as b_client,
-            httpx.Client(base_url=after_url.rstrip("/"), timeout=timeout_seconds, trust_env=use_env_a) as a_client,
+            httpx.Client(
+                base_url=before_url.rstrip("/"),
+                timeout=timeout_seconds,
+                trust_env=use_env_b,
+                **({"proxy": None} if not use_env_b else {}),
+            ) as b_client,
+            httpx.Client(
+                base_url=after_url.rstrip("/"),
+                timeout=timeout_seconds,
+                trust_env=use_env_a,
+                **({"proxy": None} if not use_env_a else {}),
+            ) as a_client,
         ):
             b_tel = cls.run_probes_against_client(b_client, probes)
             a_tel = cls.run_probes_against_client(a_client, probes)
